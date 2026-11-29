@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>B 整備手帳</title>
+<style>
+:root{--paper:#FBFCFD;--rule:#C9D6E3;--navy:#1F3A5F;--onnavy:#FFFFFF;--stamp:#C2352B;--ink:#22303D;--pencil:#7A8794}
+@media (prefers-color-scheme:dark){:root{--paper:#121A24;--rule:#2C3C4E;--navy:#8FB3DA;--onnavy:#0B1520;--stamp:#F06A5E;--ink:#E3E9EF;--pencil:#93A1AF}}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,"Noto Sans JP",sans-serif;display:flex;gap:24px;padding:24px;background:#888}
+.screen{width:412px;height:915px;background:var(--paper);color:var(--ink);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.num{font-variant-numeric:tabular-nums;font-family:"Bahnschrift","Roboto Condensed",system-ui,sans-serif}
+.status{height:28px;font-size:12px;padding:6px 16px;display:flex;justify-content:space-between;background:var(--navy);color:var(--onnavy)}
+.cover{background:var(--navy);color:var(--onnavy);padding:10px 20px 18px}
+.cover small{font-size:13px;opacity:.8}
+.cover .big{font-size:34px;font-weight:700;letter-spacing:1px}
+.cover .line{display:flex;justify-content:space-between;align-items:flex-end}
+h2{font-size:16px;padding:16px 20px 6px;color:var(--navy);display:flex;justify-content:space-between;align-items:baseline}
+h2 span{font-size:13px;font-weight:400;color:var(--pencil)}
+table{width:calc(100% - 40px);margin:0 20px;border-collapse:collapse;font-size:14px}
+th{font-weight:400;font-size:12px;color:var(--pencil);text-align:left;padding:4px 0;border-bottom:2px solid var(--navy)}
+td{padding:11px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
+td.r,th.r{text-align:right}
+.stamp{display:inline-flex;width:30px;height:30px;border:2px solid var(--stamp);color:var(--stamp);border-radius:50%;align-items:center;justify-content:center;font-size:14px;font-weight:700;transform:rotate(-12deg)}
+.due{color:var(--stamp);font-weight:700}
+.kind{font-size:12px;border:1px solid var(--pencil);color:var(--pencil);padding:1px 6px;border-radius:3px;margin-right:6px}
+.kind.m{border-color:var(--navy);color:var(--navy)}
+.fab{position:absolute;right:20px;bottom:78px;height:56px;padding:0 24px;border-radius:28px;background:var(--navy);color:var(--onnavy);font-size:17px;font-weight:700;display:flex;align-items:center}
+.nav{margin-top:auto;display:flex;justify-content:space-around;padding:12px 0 18px;font-size:12px;color:var(--pencil);border-top:2px solid var(--navy)}
+.nav .on{color:var(--navy);font-weight:700}
+/* form */
+.top{display:flex;gap:14px;align-items:center;font-size:19px;font-weight:700;padding:4px 20px 14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;margin:14px 20px 4px;border:2px solid var(--navy);border-radius:6px;overflow:hidden}
+.seg span{text-align:center;padding:10px;font-size:15px;color:var(--navy)}
+.seg .on{background:var(--navy);color:var(--onnavy);font-weight:700}
+.f{display:grid;grid-template-columns:110px 1fr;align-items:center;margin:0 20px;border-bottom:1px solid var(--rule);padding:14px 0;font-size:14px}
+.f label{color:var(--pencil)}
+.f .v{font-size:24px;text-align:right}
+.f .v small{font-size:14px;color:var(--pencil)}
+.f.on{border-bottom:2px solid var(--stamp)}
+.check{display:flex;align-items:center;gap:10px;font-size:16px}
+.box{width:24px;height:24px;border:2px solid var(--navy);border-radius:3px;background:var(--navy);color:var(--onnavy);display:flex;align-items:center;justify-content:center;font-size:16px}
+.calc{margin:16px 20px;padding:12px 0;border-top:2px solid var(--navy);border-bottom:2px solid var(--navy);display:flex;justify-content:space-around;font-size:13px;color:var(--pencil);text-align:center}
+.calc b{display:block;font-size:24px;color:var(--ink)}
+.save{margin:auto 20px 28px;height:56px;border-radius:6px;background:var(--navy);color:var(--onnavy);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center}
+</style></head><body>
+
+<section class="screen">
+  <div class="status"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="cover">
+    <small>マイカー</small>
+    <div class="line"><div class="big num">48,312 <small>km</small></div><div style="text-align:right"><small>平均燃費</small><div class="num" style="font-size:22px;font-weight:700">14.1 <small>km/L</small></div></div></div>
+  </div>
+  <h2>次回整備<span>すべて</span></h2>
+  <table>
+    <tr><th>項目</th><th>目安</th><th class="r">残り</th><th></th></tr>
+    <tr><td>タイヤ空気圧</td><td class="num">12/02</td><td class="r num due">3日</td><td class="r"><span class="stamp">要</span></td></tr>
+    <tr><td>エンジンオイル</td><td class="num">49,132 km</td><td class="r num">820 km</td><td></td></tr>
+    <tr><td>ワイパー</td><td class="num">2027/05</td><td class="r num">5か月</td><td></td></tr>
+    <tr><td>車検</td><td class="num">2027/03/14</td><td class="r num">105日</td><td></td></tr>
+  </table>
+  <h2>最近の記録<span>履歴</span></h2>
+  <table>
+    <tr><td class="num" style="width:56px">11/26</td><td><span class="kind">給油</span><span class="num">32.4 L</span></td><td class="r num">¥5,670</td><td class="r num" style="width:62px"><b>14.8</b></td></tr>
+    <tr><td class="num">11/12</td><td><span class="kind">給油</span><span class="num">18.0 L</span></td><td class="r num">¥3,150</td><td class="r num" style="color:var(--pencil)">―</td></tr>
+    <tr><td class="num">11/02</td><td><span class="kind m">整備</span>ワイパー</td><td class="r num">¥2,480</td><td class="r"><span class="stamp" style="border-color:var(--navy);color:var(--navy)">済</span></td></tr>
+    <tr><td class="num">10/28</td><td><span class="kind">給油</span><span class="num">35.1 L</span></td><td class="r num">¥6,100</td><td class="r num"><b>13.9</b></td></tr>
+  </table>
+  <div class="fab">＋ 記録する</div>
+  <div class="nav"><span class="on">手帳</span><span>履歴</span><span>グラフ</span><span>整備項目</span></div>
+</section>
+
+<section class="screen">
+  <div class="status"><span>9:41</span><span>●●● 82%</span></div>
+  <div class="cover" style="padding-bottom:0"><div class="top" style="padding:4px 0 14px">✕　記録する</div></div>
+  <div class="seg"><span class="on">給油</span><span>整備</span></div>
+  <div class="f"><label>日付</label><div class="v num">2026/11/29</div></div>
+  <div class="f on"><label>総走行距離</label><div class="v num">48,746 <small>km</small></div></div>
+  <div class="f"><label>給油量</label><div class="v num">29.6 <small>L</small></div></div>
+  <div class="f"><label>金額</label><div class="v num">¥5,180</div></div>
+  <div class="f"><label>満タン</label><div class="check" style="justify-content:flex-end"><span class="box">✓</span>満タンにした</div></div>
+  <div class="f"><label>メモ</label><div class="v" style="font-size:15px;color:var(--pencil)">スタンド名など</div></div>
+  <div class="calc"><div>走行<b class="num">434</b>km</div><div>燃費<b class="num">14.7</b>km/L</div><div>単価<b class="num">175</b>円/L</div></div>
+  <div class="save">保存する</div>
+</section>
+</body></html>
