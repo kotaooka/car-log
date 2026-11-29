@@ -1,0 +1,54 @@
+package io.github.kotaooka.carlog.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "fuel")
+data class FuelEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val odometerKm: Int,
+    val centiliters: Int,
+    val priceYen: Int,
+    val fullTank: Boolean,
+    val memo: String,
+)
+
+@Entity(tableName = "maintenance_record")
+data class RecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val odometerKm: Int,
+    val costYen: Int,
+    val memo: String,
+)
+
+@Entity(tableName = "maintenance_item")
+data class ItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val intervalKm: Int?,
+    val intervalMonths: Int?,
+    val baseEpochDay: Long?,
+    val baseKm: Int?,
+    val overrideEpochDay: Long?,
+    val overrideKm: Int?,
+    val overrideSetOnEpochDay: Long?,
+    val sortOrder: Int,
+)
+
+@Entity(
+    tableName = "record_item",
+    primaryKeys = ["recordId", "itemId"],
+    foreignKeys = [
+        ForeignKey(entity = RecordEntity::class, parentColumns = ["id"], childColumns = ["recordId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = ItemEntity::class, parentColumns = ["id"], childColumns = ["itemId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("itemId")],
+)
+data class RecordItemEntity(
+    val recordId: Long,
+    val itemId: Long,
+)
