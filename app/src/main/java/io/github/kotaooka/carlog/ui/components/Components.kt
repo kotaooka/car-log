@@ -182,6 +182,33 @@ fun DateField(label: String, date: LocalDate, onChange: (LocalDate) -> Unit, mod
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OptionalDateField(label: String, date: LocalDate?, onChange: (LocalDate?) -> Unit, modifier: Modifier = Modifier, today: LocalDate = LocalDate.now()) {
+    var open by remember { mutableStateOf(false) }
+    val c = CarTheme.colors
+    Card(modifier, onClick = { open = true }) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = c.sub)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(date?.let { Fmt.date(it) } ?: "未設定", style = if (date != null) numStyle(24) else MaterialTheme.typography.bodyLarge, color = if (date != null) c.ink else c.sub, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
+            if (date != null) TextButton(onClick = { onChange(null) }) { Text("消す", color = c.sub) }
+        }
+    }
+    if (open) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = (date ?: today).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                    open = false
+                }) { Text("決める") }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("やめる") } },
+        ) { DatePicker(state = state) }
+    }
+}
+
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = CarTheme.colors

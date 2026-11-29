@@ -31,6 +31,9 @@ import androidx.navigation.navArgument
 import io.github.kotaooka.carlog.ui.fuel.FuelEditScreen
 import io.github.kotaooka.carlog.ui.home.HomeScreen
 import io.github.kotaooka.carlog.ui.home.Placeholder
+import io.github.kotaooka.carlog.ui.items.ItemEditScreen
+import io.github.kotaooka.carlog.ui.items.ItemsScreen
+import io.github.kotaooka.carlog.ui.maintenance.MaintenanceEditScreen
 import io.github.kotaooka.carlog.ui.theme.CarTheme
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -60,12 +63,28 @@ fun AppNav(vm: CarViewModel) {
                         onAddFuel = { nav.navigate("fuel?id=-1") },
                         onAddMaintenance = { nav.navigate("maintenance?id=-1") },
                         onSettings = { nav.navigate("settings") },
+                        onOpenItems = { nav.navigateTab("items") },
+                        onOpenItem = { nav.navigate("item?id=$it") },
+                        onReviewed = { vm.setIntervalsReviewed() },
                     )
                 }
             }
             composable("history") { Placeholder("履歴") }
             composable("charts") { Placeholder("グラフ") }
-            composable("items") { Placeholder("整備項目") }
+            composable("items") {
+                Column(Modifier.statusBarsPadding()) {
+                    ItemsScreen(data, onOpen = { nav.navigate("item?id=$it") }, onAdd = { nav.navigate("item?id=-1") })
+                }
+            }
+            composable(
+                "item?id={id}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
+            ) { back ->
+                val id = back.arguments?.getLong("id")?.takeIf { it > 0 }
+                if (data.loaded) {
+                    ItemEditScreen(data, id, onSave = { vm.saveItem(it) }, onDelete = { vm.deleteItem(it) }, onClose = { nav.popBackStack() })
+                }
+            }
             composable("settings") { Placeholder("設定") }
             composable(
                 "fuel?id={id}",
@@ -79,9 +98,22 @@ fun AppNav(vm: CarViewModel) {
             composable(
                 "maintenance?id={id}",
                 arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
-            ) { Placeholder("整備") }
+            ) { back ->
+                val id = back.arguments?.getLong("id")?.takeIf { it > 0 }
+                if (data.loaded) {
+                    MaintenanceEditScreen(data, id, onSave = { vm.saveRecord(it) }, onDelete = { vm.deleteRecord(it) }, onClose = { nav.popBackStack() })
+                }
+            }
         }
         if (showTabs) BottomTabs(nav, route)
+    }
+}
+
+private fun NavHostController.navigateTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 
@@ -92,13 +124,7 @@ private fun BottomTabs(nav: NavHostController, route: String?) {
         tabs.forEach { tab ->
             NavigationBarItem(
                 selected = route == tab.route,
-                onClick = {
-                    nav.navigate(tab.route) {
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                onClick = { nav.navigateTab(tab.route) },
                 icon = { Icon(tab.icon, contentDescription = null) },
                 label = { Text(tab.label) },
                 colors = NavigationBarItemDefaults.colors(

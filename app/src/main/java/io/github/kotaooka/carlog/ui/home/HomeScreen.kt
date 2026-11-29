@@ -41,6 +41,9 @@ fun HomeScreen(
     onAddFuel: () -> Unit,
     onAddMaintenance: () -> Unit,
     onSettings: () -> Unit,
+    onOpenItems: () -> Unit,
+    onOpenItem: (Long) -> Unit,
+    onReviewed: () -> Unit,
     belowWindow: @Composable ColumnScope.() -> Unit = {},
 ) {
     val c = CarTheme.colors
@@ -84,6 +87,36 @@ fun HomeScreen(
                 }
             }
             belowWindow()
+            if (!data.intervalsReviewed) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        .background(c.dial, androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                        .padding(16.dp),
+                ) {
+                    Text("整備の間隔を見直してください", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                    Text(
+                        "最初の間隔は 2014 年式メルセデス・ベンツ CLA180 向けの目安です。お乗りの車の取扱説明書や整備手帳に合わせて「整備項目」で直してください。",
+                        style = MaterialTheme.typography.bodyMedium, color = c.sub, modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                        androidx.compose.material3.TextButton(onClick = onReviewed) { Text("あとで", color = c.sub) }
+                        androidx.compose.material3.TextButton(onClick = { onReviewed(); onOpenItems() }) { Text("整備項目を開く", color = c.ink) }
+                    }
+                }
+            }
+            val dues = io.github.kotaooka.carlog.domain.MaintenanceDue.sortForHome(io.github.kotaooka.carlog.ui.items.dues(data)).take(4)
+            io.github.kotaooka.carlog.ui.components.SectionTitle("次の整備", Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp)) {
+                androidx.compose.material3.TextButton(onClick = onOpenItems) { Text("すべて見る", color = c.sub) }
+            }
+            if (dues.none { it.recorded }) {
+                Text(
+                    "まだ整備の記録がありません。「＋ 整備」で記録するか、「整備項目」で前回の実施日や次回を入れてください。",
+                    style = MaterialTheme.typography.bodyMedium, color = c.sub, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
+            }
+            dues.filter { it.recorded }.forEach { due ->
+                io.github.kotaooka.carlog.ui.items.DueBar(due, onClick = { onOpenItem(due.item.id) })
+            }
             Spacer(Modifier.height(8.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
