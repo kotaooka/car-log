@@ -170,7 +170,7 @@ private fun BottomTabs(nav: NavHostController, route: String?) {
                 selected = route == tab.route,
                 onClick = { nav.navigateTab(tab.route) },
                 icon = { Icon(tab.icon, contentDescription = null) },
-                label = { Text(tab.label) },
+                label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = c.ink, selectedTextColor = c.ink, indicatorColor = c.track,
                     unselectedIconColor = c.sub, unselectedTextColor = c.sub,

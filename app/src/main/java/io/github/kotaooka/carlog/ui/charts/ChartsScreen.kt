@@ -140,6 +140,9 @@ private fun EconomyChart(segments: List<FuelSegment>, avg: Double?, start: java.
             sel?.let { "${Fmt.date(it.endDate)}　${Fmt.one(it.kmPerL)} km/L（${Fmt.km(it.distanceKm)} km）" } ?: "",
             style = numStyle(14), color = c.ink, modifier = Modifier.padding(top = 8.dp),
         )
+        if (avg != null) {
+            Text("点線は平均 ${Fmt.one(avg)} km/L", style = MaterialTheme.typography.labelMedium, color = c.sub)
+        }
         Canvas(
             Modifier.fillMaxWidth().height(200.dp).padding(top = 8.dp)
                 .semantics { contentDescription = desc }
@@ -170,7 +173,6 @@ private fun EconomyChart(segments: List<FuelSegment>, avg: Double?, start: java.
             }
             if (avg != null) {
                 drawLine(c.sub, Offset(left, y(avg)), Offset(size.width, y(avg)), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
-                drawLabel(measurer, "平均 ${Fmt.one(avg)}", labelStyle, Offset(left + 4.dp.toPx(), y(avg) + 2.dp.toPx()))
             }
             val path = Path()
             segments.forEachIndexed { i, s -> if (i == 0) path.moveTo(x(s.endDate), y(s.kmPerL)) else path.lineTo(x(s.endDate), y(s.kmPerL)) }

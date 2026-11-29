@@ -3,6 +3,8 @@ package io.github.kotaooka.carlog.ui.items
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,6 +66,26 @@ fun DueBar(due: Due, modifier: Modifier = Modifier, onClick: (() -> Unit)? = nul
     val (prefix, value) = remainingText(due)
     val color = if (due.warn) c.warn else c.ink
     val desc = "${due.item.name}、${prefix}${value}" + if (due.warn) "、まもなく" else ""
+    if (LocalDensity.current.fontScale > 1.3f) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .semantics(mergeDescendants = true) { contentDescription = desc }
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text((if (due.warn) "! " else "") + due.item.name, style = MaterialTheme.typography.bodyMedium, color = if (due.warn) c.warn else c.ink, modifier = Modifier.weight(1f))
+                Text("$prefix $value", style = numStyle(17), color = if (due.recorded) color else c.sub)
+            }
+            Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c.track)) {
+                val f = (due.fraction ?: 0.0).coerceIn(0.0, 1.0).toFloat()
+                if (due.recorded) Box(Modifier.fillMaxHeight().fillMaxWidth(maxOf(f, 0.03f)).background(color))
+            }
+        }
+        return
+    }
     Row(
         modifier
             .fillMaxWidth()
