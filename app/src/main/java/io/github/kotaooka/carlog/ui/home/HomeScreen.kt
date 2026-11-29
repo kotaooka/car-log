@@ -87,6 +87,14 @@ fun HomeScreen(
                 }
             }
             belowWindow()
+            val month = io.github.kotaooka.carlog.domain.CostSummary.monthly(data.fuel, data.records, java.time.YearMonth.from(data.today), 1).first()
+            val perKm = FuelEconomy.fuelCostPerKm(data.fuel)
+            val since = io.github.kotaooka.carlog.domain.CostSummary.daysSinceLastFuel(data.fuel, data.today)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Stat("今月の費用", Fmt.yen(month.totalYen), Modifier.weight(1f))
+                Stat("1 km あたり", perKm?.let { Fmt.yen(it) } ?: "-", Modifier.weight(1f), unit = if (perKm != null) "燃料" else "")
+                Stat("前回の給油", since?.toString() ?: "-", Modifier.weight(1f), unit = if (since != null) "日前" else "")
+            }
             if (!data.intervalsReviewed) {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)

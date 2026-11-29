@@ -29,6 +29,8 @@ data class CarColors(
     val track: Color,
     val win: Color,
     val seg: Color,
+    val chartFuel: Color,
+    val chartMaint: Color,
 )
 
 val LightCarColors = CarColors(
@@ -42,6 +44,8 @@ val LightCarColors = CarColors(
     track = Color(0xFFD5DCE3),
     win = Color(0xFF1B2421),
     seg = Color(0xFF9BE15D),
+    chartFuel = Color(0xFFE07A00),
+    chartMaint = Color(0xFF3B78C2),
 )
 
 val DarkCarColors = CarColors(
@@ -55,6 +59,8 @@ val DarkCarColors = CarColors(
     track = Color(0xFF26374A),
     win = Color(0xFF050807),
     seg = Color(0xFFA8F070),
+    chartFuel = Color(0xFFD9790A),
+    chartMaint = Color(0xFF4C86CC),
 )
 
 val LocalCarColors = staticCompositionLocalOf { LightCarColors }

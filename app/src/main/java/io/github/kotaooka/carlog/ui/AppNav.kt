@@ -29,6 +29,17 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.kotaooka.carlog.ui.fuel.FuelEditScreen
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import io.github.kotaooka.carlog.ui.settings.LicensesScreen
+import io.github.kotaooka.carlog.ui.settings.SettingsScreen
+import io.github.kotaooka.carlog.ui.charts.ChartsScreen
 import io.github.kotaooka.carlog.ui.history.HistoryScreen
 import io.github.kotaooka.carlog.ui.home.HomeScreen
 import io.github.kotaooka.carlog.ui.home.Placeholder
@@ -55,6 +66,16 @@ fun AppNav(vm: CarViewModel) {
     val showTabs = tabs.any { it.route == route }
     val c = CarTheme.colors
 
+    val message by vm.message.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            vm.message.value = null
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(c.bg)) {
         NavHost(nav, startDestination = "home", modifier = Modifier.weight(1f)) {
             composable("home") {
@@ -75,7 +96,9 @@ fun AppNav(vm: CarViewModel) {
                     HistoryScreen(data, onOpenFuel = { nav.navigate("fuel?id=$it") }, onOpenMaintenance = { nav.navigate("maintenance?id=$it") })
                 }
             }
-            composable("charts") { Placeholder("グラフ") }
+            composable("charts") {
+                Column(Modifier.statusBarsPadding()) { ChartsScreen(data) }
+            }
             composable("items") {
                 Column(Modifier.statusBarsPadding()) {
                     ItemsScreen(data, onOpen = { nav.navigate("item?id=$it") }, onAdd = { nav.navigate("item?id=-1") })
@@ -90,7 +113,21 @@ fun AppNav(vm: CarViewModel) {
                     ItemEditScreen(data, id, onSave = { vm.saveItem(it) }, onDelete = { vm.deleteItem(it) }, onClose = { nav.popBackStack() })
                 }
             }
-            composable("settings") { Placeholder("設定") }
+            composable("settings") {
+                val pending by vm.pendingImport.collectAsStateWithLifecycle()
+                SettingsScreen(
+                    data = data,
+                    pendingImport = pending,
+                    onCarName = { vm.setCarName(it) },
+                    onExport = { vm.exportTo(it) },
+                    onImport = { vm.readImport(it) },
+                    onConfirmImport = { vm.confirmImport() },
+                    onCancelImport = { vm.cancelImport() },
+                    onLicenses = { nav.navigate("licenses") },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("licenses") { LicensesScreen(onBack = { nav.popBackStack() }) }
             composable(
                 "fuel?id={id}",
                 arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
@@ -111,6 +148,8 @@ fun AppNav(vm: CarViewModel) {
             }
         }
         if (showTabs) BottomTabs(nav, route)
+    }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
     }
 }
 

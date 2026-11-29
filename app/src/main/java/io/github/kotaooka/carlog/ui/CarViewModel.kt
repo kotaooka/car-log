@@ -1,6 +1,13 @@
 package io.github.kotaooka.carlog.ui
 
 import android.app.Application
+import android.net.Uri
+import io.github.kotaooka.carlog.data.Snapshot
+import io.github.kotaooka.carlog.data.backup.BackupCodec
+import io.github.kotaooka.carlog.data.backup.BackupResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.kotaooka.carlog.CarLogApp
@@ -55,4 +62,40 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteItem(id: Long) = viewModelScope.launch { repository.deleteItem(id) }
     fun setCarName(name: String) = repository.settings.setCarName(name)
     fun setIntervalsReviewed() = repository.settings.setIntervalsReviewed()
+
+    val message = MutableStateFlow<String?>(null)
+    val pendingImport = MutableStateFlow<Snapshot?>(null)
+
+    fun exportTo(uri: Uri) = viewModelScope.launch {
+        val text = BackupCodec.encode(repository.snapshot(), LocalDateTime.now().withNano(0).toString())
+        val ok = withContext(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            }.isSuccess
+        }
+        message.value = if (ok) "書き出しました" else "書き出せませんでした。保存先を選び直してください"
+    }
+
+    fun readImport(uri: Uri) = viewModelScope.launch {
+        val text = withContext(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+            }.getOrNull()
+        }
+        when (val r = text?.let { BackupCodec.decode(it) } ?: BackupResult.Error(BackupCodec.MSG_BROKEN)) {
+            is BackupResult.Ok -> pendingImport.value = r.snapshot
+            is BackupResult.Error -> message.value = r.message
+        }
+    }
+
+    fun confirmImport() = viewModelScope.launch {
+        val s = pendingImport.value ?: return@launch
+        pendingImport.value = null
+        repository.replaceAll(s)
+        message.value = "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
+    }
+
+    fun cancelImport() {
+        pendingImport.value = null
+    }
 }
