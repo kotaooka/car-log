@@ -21,5 +21,5 @@ object CostSummary {
     }
 
     fun daysSinceLastFuel(fuel: List<FuelEntry>, today: LocalDate): Long? =
-        fuel.maxOfOrNull { it.date }?.let { ChronoUnit.DAYS.between(it, today) }
+        fuel.filter { !it.date.isAfter(today) }.maxOfOrNull { it.date }?.let { ChronoUnit.DAYS.between(it, today) }
 }

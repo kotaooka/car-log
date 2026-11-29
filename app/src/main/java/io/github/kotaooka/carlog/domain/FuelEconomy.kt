@@ -32,9 +32,8 @@ object FuelEconomy {
             price += e.priceYen
             if (e.fullTank) {
                 val distance = e.odometerKm - lastFull.odometerKm
-                if (distance > 0 && liters > 0) {
-                    result += FuelSegment(e.id, e.date, distance, liters, price)
-                }
+                if (distance <= 0 || liters <= 0) continue
+                result += FuelSegment(e.id, e.date, distance, liters, price)
                 lastFull = e
                 liters = 0
                 price = 0

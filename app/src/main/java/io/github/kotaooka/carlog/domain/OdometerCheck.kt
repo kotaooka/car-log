@@ -12,8 +12,10 @@ object OdometerCheck {
         excludeFuelId: Long? = null,
         excludeRecordId: Long? = null,
     ): Int? {
-        val f = fuel.filter { it.id != excludeFuelId && !it.date.isAfter(date) }.map { it.odometerKm }
-        val r = records.filter { it.id != excludeRecordId && !it.date.isAfter(date) }.map { it.odometerKm }
+        val editing = excludeFuelId != null || excludeRecordId != null
+        fun counts(d: LocalDate) = if (editing) d.isBefore(date) else !d.isAfter(date)
+        val f = fuel.filter { it.id != excludeFuelId && counts(it.date) }.map { it.odometerKm }
+        val r = records.filter { it.id != excludeRecordId && counts(it.date) }.map { it.odometerKm }
         return (f + r).maxOrNull()
     }
 

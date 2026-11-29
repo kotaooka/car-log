@@ -38,6 +38,13 @@ class OdometerCheckTest {
     }
 
     @Test
+    fun 同じ日の後の記録がある古い記録を直すときは前の日までと比べる() {
+        val sameDay = listOf(fuel(1, "2026-11-26", 48_000), fuel(2, "2026-11-29", 48_100), fuel(3, "2026-11-29", 48_312))
+        assertEquals(48_000, OdometerCheck.previousKm(sameDay, emptyList(), d("2026-11-29"), excludeFuelId = 2))
+        assertEquals(48_312, OdometerCheck.previousKm(sameDay, emptyList(), d("2026-11-29")))
+    }
+
+    @Test
     fun 入れた日付より後の記録とは比べない() {
         assertEquals(48_000, OdometerCheck.previousKm(fuel, records, d("2026-11-15")))
         assertNull(OdometerCheck.previousKm(fuel, records, d("2026-11-01")))

@@ -43,4 +43,11 @@ class CostSummaryTest {
         assertEquals(3L, CostSummary.daysSinceLastFuel(fuel, d("2026-11-29")))
         assertNull(CostSummary.daysSinceLastFuel(emptyList(), d("2026-11-29")))
     }
+
+    @Test
+    fun 未来の日付の給油は前回の給油に数えない() {
+        val fuel = listOf(fuel(1, "2026-11-26", 0), fuel(2, "2026-12-02", 0))
+        assertEquals(3L, CostSummary.daysSinceLastFuel(fuel, d("2026-11-29")))
+        assertNull(CostSummary.daysSinceLastFuel(listOf(fuel(2, "2026-12-02", 0)), d("2026-11-29")))
+    }
 }

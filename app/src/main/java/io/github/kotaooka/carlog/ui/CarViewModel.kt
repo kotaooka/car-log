@@ -69,9 +69,10 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun exportTo(uri: Uri) = viewModelScope.launch {
         val text = BackupCodec.encode(repository.snapshot(), LocalDateTime.now().withNano(0).toString())
         val ok = withContext(Dispatchers.IO) {
-            runCatching {
-                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-            }.isSuccess
+            val resolver = getApplication<Application>().contentResolver
+            listOf("wt", "w").any { mode ->
+                runCatching { resolver.openOutputStream(uri, mode)!!.use { it.write(text.toByteArray(Charsets.UTF_8)) } }.isSuccess
+            }
         }
         message.value = if (ok) "書き出しました" else "書き出せませんでした。保存先を選び直してください"
     }
@@ -91,8 +92,11 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmImport() = viewModelScope.launch {
         val s = pendingImport.value ?: return@launch
         pendingImport.value = null
-        repository.replaceAll(s)
-        message.value = "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
+        message.value = if (runCatching { repository.replaceAll(s) }.isSuccess) {
+            "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
+        } else {
+            "読み込めませんでした。今のデータはそのままです。${BackupCodec.MSG_BROKEN}"
+        }
     }
 
     fun cancelImport() {

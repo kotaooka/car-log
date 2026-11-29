@@ -108,6 +108,10 @@ object BackupCodec {
         if (version > FORMAT_VERSION) return BackupResult.Error(MSG_NEWER)
         return try {
             val f = json.decodeFromString(BackupFile.serializer(), text)
+            fun unique(ids: List<Long>) = ids.all { it > 0 } && ids.toSet().size == ids.size
+            if (!unique(f.items.map { it.id }) || !unique(f.fuel.map { it.id }) || !unique(f.maintenanceRecords.map { it.id })) {
+                return BackupResult.Error(MSG_BROKEN)
+            }
             val itemIds = f.items.map { it.id }.toSet()
             BackupResult.Ok(
                 Snapshot(

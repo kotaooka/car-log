@@ -50,12 +50,12 @@ fun ItemsScreen(data: AppData, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
 private fun detailText(due: io.github.kotaooka.carlog.domain.Due): String {
     val i = due.item
     val interval = listOfNotNull(i.intervalKm?.let { "${Fmt.km(it)} km" }, i.intervalMonths?.let { "${it} か月" })
-        .joinToString(" または ").ifEmpty { "間隔なし" }
+        .joinToString(" または ").let { if (it.isEmpty()) "間隔なし" else "${it}ごと" }
     val next = listOfNotNull(due.nextDate?.let { Fmt.date(it) }, due.nextKm?.let { "${Fmt.km(it)} km" }).joinToString("・")
     val last = due.lastDate?.let { "前回 ${Fmt.date(it)}" } ?: "前回 未記録"
     return buildString {
         append(interval)
-        append("ごと　")
+        append("　")
         append(last)
         if (next.isNotEmpty()) append("　次回 ").append(next)
         if (due.overridden) append("（直接入力）")

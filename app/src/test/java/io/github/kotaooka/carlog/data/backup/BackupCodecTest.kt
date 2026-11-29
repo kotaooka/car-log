@@ -61,6 +61,14 @@ class BackupCodecTest {
     }
 
     @Test
+    fun 同じidが重なったファイルは形式が違うと伝える() {
+        val dup = snapshot.copy(fuel = snapshot.fuel.map { it.copy(id = 1) })
+        assertEquals(BackupResult.Error(BackupCodec.MSG_BROKEN), BackupCodec.decode(BackupCodec.encode(dup, "2026-11-29T09:00:00")))
+        val dupItems = snapshot.copy(items = snapshot.items.map { it.copy(id = 10) })
+        assertEquals(BackupResult.Error(BackupCodec.MSG_BROKEN), BackupCodec.decode(BackupCodec.encode(dupItems, "2026-11-29T09:00:00")))
+    }
+
+    @Test
     fun 存在しない項目への参照は外して読み込む() {
         val broken = snapshot.copy(records = listOf(snapshot.records[0].copy(itemIds = listOf(10, 99))))
         val r = BackupCodec.decode(BackupCodec.encode(broken, "2026-11-29T09:00:00")) as BackupResult.Ok

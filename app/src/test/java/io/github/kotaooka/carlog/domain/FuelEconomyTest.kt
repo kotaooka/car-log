@@ -72,6 +72,19 @@ class FuelEconomyTest {
     }
 
     @Test
+    fun 距離が進んでいない満タンを挟んでも給油量を捨てずに次の満タンで計算する() {
+        val entries = listOf(
+            fuel(1, 10_000, 40.0, 7_000, true),
+            fuel(2, 10_000, 0.5, 90, true),
+            fuel(3, 10_300, 15.0, 2_600, false),
+            fuel(4, 10_620, 30.0, 5_200, true),
+        )
+        val s = FuelEconomy.segments(entries).single()
+        assertEquals(620, s.distanceKm)
+        assertEquals(4_550, s.centiliters)
+    }
+
+    @Test
     fun 入力中の給油を含めた燃費を保存前に出せる() {
         val existing = listOf(fuel(1, 48_312, 30.0, 5_000, true))
         val draft = fuel(0, 48_746, 29.6, 5_180, true)
