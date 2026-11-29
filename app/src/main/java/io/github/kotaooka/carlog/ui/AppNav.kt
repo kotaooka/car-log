@@ -29,6 +29,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.kotaooka.carlog.ui.fuel.FuelEditScreen
+import io.github.kotaooka.carlog.ui.history.HistoryScreen
 import io.github.kotaooka.carlog.ui.home.HomeScreen
 import io.github.kotaooka.carlog.ui.home.Placeholder
 import io.github.kotaooka.carlog.ui.items.ItemEditScreen
@@ -69,7 +70,11 @@ fun AppNav(vm: CarViewModel) {
                     )
                 }
             }
-            composable("history") { Placeholder("履歴") }
+            composable("history") {
+                Column(Modifier.statusBarsPadding()) {
+                    HistoryScreen(data, onOpenFuel = { nav.navigate("fuel?id=$it") }, onOpenMaintenance = { nav.navigate("maintenance?id=$it") })
+                }
+            }
             composable("charts") { Placeholder("グラフ") }
             composable("items") {
                 Column(Modifier.statusBarsPadding()) {
