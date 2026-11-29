@@ -109,7 +109,7 @@ fun SettingsScreen(
                 Text("ライセンス", style = MaterialTheme.typography.labelMedium, color = c.sub)
                 Text("アプリ（MIT）と書体（SIL Open Font License）", style = MaterialTheme.typography.bodyLarge, color = c.ink)
             }
-            Text("このアプリは記録を端末の中にだけ保存し、外部に送信しません。", style = MaterialTheme.typography.labelMedium, color = c.sub, modifier = Modifier.padding(bottom = 16.dp))
+            Text("このアプリは記録を端末の中に保存し、外部に送信しません。端末の Google バックアップが有効なら、記録もそのバックアップに含まれます。", style = MaterialTheme.typography.labelMedium, color = c.sub, modifier = Modifier.padding(bottom = 16.dp))
         }
     }
 
