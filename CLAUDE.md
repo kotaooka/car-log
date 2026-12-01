@@ -29,6 +29,8 @@
 - `version.properties` の版番号を上げた PR を main にマージすると自動リリース（`.github/workflows/release.yml`）。Claude はタグを作らない。
 - Secrets：`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`・`ANDROID_KEY_ALIAS`・`ANDROID_KEY_PASSWORD`。Variables：`SIGNING_CERT_SHA256`。
 - 署名証明書の SHA-256：`83:D3:E9:F3:A2:8D:D9:F1:8D:15:B8:DD:18:3E:2C:D0:E5:69:A8:0E:E4:C7:CB:6F:54:46:B2:4D:D7:29:7A:47`（リポジトリ変数 `SIGNING_CERT_SHA256` と同じ。APK から誰でも読める公開情報）
+- release は R8 とリソース縮小をかける（`isMinifyEnabled`・`isShrinkResources`）。リフレクションで作るクラス（シリアライズ、Worker など）を足したら、release の APK で動くことを確かめ、要るなら `app/proguard-rules.pro` に keep 規則を書く。CI は PR ごとに `:app:minifyReleaseWithR8` を通す。Release には APK と一緒に R8 の対応表（`car-log-vX.Y.Z-mapping.txt`）が付くので、release のクラッシュのスタックトレースはそれで読み解く。
+- アイコンは `material-icons-core` だけを使う（extended は APK が 50 MB になるので入れない）。core に無いものは `res/drawable` にベクターで置く。
 - versionCode は版番号から `major×1000000 + minor×10000 + patch×100`。実機で試すローカルビルドは「出す版の値 − 1」を使う。
 
 ## 実機
