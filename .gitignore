@@ -15,3 +15,5 @@ build/
 .env
 /release/
 /screens/
+/CLAUDE.local.md
+/.impeccable/

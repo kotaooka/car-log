@@ -13,7 +13,7 @@ class BackupCodecTest {
     private fun d(s: String) = LocalDate.parse(s)
 
     private val snapshot = Snapshot(
-        carName = "CLA180",
+        carName = "マイカー",
         fuel = listOf(
             FuelEntry(1, d("2026-11-12"), 48_000, 1_800, 3_150, false, "途中"),
             FuelEntry(2, d("2026-11-26"), 48_312, 3_240, 5_670, true, "ENEOS"),
