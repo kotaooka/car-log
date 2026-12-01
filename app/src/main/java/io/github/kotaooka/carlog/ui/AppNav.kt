@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.ui.res.vectorResource
+import io.github.kotaooka.carlog.R
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -48,13 +48,13 @@ import io.github.kotaooka.carlog.ui.items.ItemsScreen
 import io.github.kotaooka.carlog.ui.maintenance.MaintenanceEditScreen
 import io.github.kotaooka.carlog.ui.theme.CarTheme
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val label: String, val icon: @Composable () -> ImageVector)
 
 private val tabs = listOf(
-    Tab("home", "ホーム", Icons.Outlined.Speed),
-    Tab("history", "履歴", Icons.AutoMirrored.Outlined.List),
-    Tab("charts", "グラフ", Icons.Outlined.BarChart),
-    Tab("items", "整備項目", Icons.Outlined.Build),
+    Tab("home", "ホーム") { ImageVector.vectorResource(R.drawable.ic_tab_speed) },
+    Tab("history", "履歴") { Icons.AutoMirrored.Outlined.List },
+    Tab("charts", "グラフ") { ImageVector.vectorResource(R.drawable.ic_tab_chart) },
+    Tab("items", "整備項目") { Icons.Outlined.Build },
 )
 
 @Composable
@@ -169,7 +169,7 @@ private fun BottomTabs(nav: NavHostController, route: String?) {
             NavigationBarItem(
                 selected = route == tab.route,
                 onClick = { nav.navigateTab(tab.route) },
-                icon = { Icon(tab.icon, contentDescription = null) },
+                icon = { Icon(tab.icon(), contentDescription = null) },
                 label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = c.ink, selectedTextColor = c.ink, indicatorColor = c.track,

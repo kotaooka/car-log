@@ -121,8 +121,10 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           name="car-log-${TAG}.apk"
+          mapping="car-log-${TAG}-mapping.txt"
           cp app/build/outputs/apk/release/app-release.apk "$name"
-          gh release create "$TAG" "$name" --target "$GITHUB_SHA" --title "car-log ${TAG}" --notes-file release-notes.md --latest
+          cp app/build/outputs/mapping/release/mapping.txt "$mapping"
+          gh release create "$TAG" "$name" "$mapping" --target "$GITHUB_SHA" --title "car-log ${TAG}" --notes-file release-notes.md --latest
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
