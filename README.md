@@ -2,6 +2,12 @@
 
 車 1 台の給油・燃費・整備を記録する Android アプリです。満タン法で燃費を計算し、次の整備（オイル交換・車検など）までの残りの距離と日数を表示します。記録は端末の中に保存し、アプリから外部に送信しません（端末の Google バックアップが有効なら、記録もそのバックアップに含まれます）。
 
+| ホーム | 給油の記録 | 履歴 | グラフ | 整備項目 |
+|---|---|---|---|---|
+| <img src="docs/screens/home.png" width="160" alt="ホーム"> | <img src="docs/screens/fuel.png" width="160" alt="給油の記録"> | <img src="docs/screens/history.png" width="160" alt="履歴"> | <img src="docs/screens/charts.png" width="160" alt="グラフ"> | <img src="docs/screens/items.png" width="160" alt="整備項目"> |
+
+画面はエミュレーターにサンプルの記録を入れて撮ったものです。
+
 ## できること
 
 - **給油の記録**：日付・総走行距離・給油量・金額・満タンかどうか・メモ。保存する前に、その給油の燃費と単価を表示します
