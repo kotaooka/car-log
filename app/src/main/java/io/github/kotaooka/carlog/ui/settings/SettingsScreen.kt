@@ -76,7 +76,7 @@ fun SettingsScreen(
         ) {
             NumberField(
                 "車の名前", name, { name = it; onCarName(it.trim()) }, Modifier.fillMaxWidth(),
-                keyboard = KeyboardType.Text, numeric = false, placeholder = "例：CLA180", hint = "ホームの総走行距離の上に出ます",
+                keyboard = KeyboardType.Text, numeric = false, placeholder = "例：プリウス", hint = "ホームの総走行距離の上に出ます",
             )
             SectionTitle("データの書き出し・読み込み", Modifier.padding(top = 8.dp))
             Text(
