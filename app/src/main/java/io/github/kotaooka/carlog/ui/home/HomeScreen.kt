@@ -108,7 +108,7 @@ fun HomeScreen(
                 ) {
                     Text("整備の間隔を見直してください", style = MaterialTheme.typography.titleMedium, color = c.ink)
                     Text(
-                        "最初の間隔は 2014 年式メルセデス・ベンツ CLA180 向けの目安です。お乗りの車の取扱説明書や整備手帳に合わせて「整備項目」で直してください。",
+                        "最初の間隔は、トヨタのガソリン車（ターボなし）の標準的な使い方の目安です。悪路や山道が多い使い方では短くなります。お乗りの車の取扱説明書や整備手帳に合わせて「整備項目」で直してください。",
                         style = MaterialTheme.typography.bodyMedium, color = c.sub, modifier = Modifier.padding(top = 4.dp),
                     )
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
