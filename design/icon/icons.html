@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>アイコン案</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:"Noto Sans JP",sans-serif;background:#2a2f36;color:#fff;padding:28px;width:1240px}
+.row{display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center;padding:24px 0;border-bottom:1px solid #444}
+h2{font-size:22px;margin-bottom:6px}
+p{font-size:13px;color:#c9d1d9;line-height:1.6}
+.set{display:flex;gap:28px;align-items:center}
+.cap{font-size:11px;color:#9aa4ae;text-align:center;margin-top:6px}
+.home{width:300px;height:220px;border-radius:18px;padding:22px 18px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;background:linear-gradient(160deg,#3b5a73,#1d2a38)}
+.home.light{background:linear-gradient(160deg,#e9e4da,#c9d6df)}
+.app{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px}
+.home.light .app{color:#222}
+.dummy{width:48px;height:48px;border-radius:50%}
+svg{display:block}
+</style></head><body>
+<h1 style="font-size:24px;margin-bottom:4px">car-log アイコン案</h1>
+<p>大きい表示（丸・角丸）、ホーム画面での実寸（48dp）、テーマアイコン（モノクロ）。他のアイコンは配置の参考のダミー。</p>
+<div id="rows"></div>
+<script>
+const WRENCH = '<rect x="-3" y="-31" width="6" height="31" rx="3"/><path d="M-3 -40.4 L-3 -34 A3 3 0 0 0 3 -34 L3 -40.4 A8 8 0 1 1 -3 -40.4 Z"/>';
+const PUMP = 'M19.77 7.23l.01-.01-3.72-3.72L15 4.56l2.11 2.11c-.94.36-1.61 1.26-1.61 2.33 0 1.38 1.12 2.5 2.5 2.5.36 0 .69-.08 1-.21v7.21c0 .55-.45 1-1 1s-1-.45-1-1V14c0-1.1-.9-2-2-2h-1V5c0-1.1-.9-2-2-2H6c-1.1 0-2 .9-2 2v16h10v-7.5h1.5v5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V9c0-.69-.28-1.32-.73-1.77zM12 10H6V5h6v5z';
+const wrench = (fill, x, y, rot, s, stroke) =>
+  `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" fill="${fill}" ${stroke ? `stroke="${stroke}" stroke-width="${3/s}" paint-order="stroke" stroke-linejoin="round"` : ''}>${WRENCH}</g>`;
+
+const designs = {
+  A: { name: 'A 給油機とレンチ', note: 'オレンジの地に白い給油機と紺のレンチ。いちばん説明的で、何のアプリかすぐ分かる。',
+    fg: (m) => `<path transform="translate(22 27) scale(2.1)" d="${PUMP}" fill="${m ? '#000' : '#FFFFFF'}"/>` +
+               wrench(m ? '#000' : '#1E2A36', 62, 81, 28, 0.92, m ? '#fff' : '#E07A00'),
+    bg: '#E07A00' },
+  B: { name: 'B しずくとレンチ', note: '紺の地にオレンジの燃料のしずく、中をレンチが横切る。形が単純で、小さくても輪郭が残る。',
+    fg: (m) => `<defs><clipPath id="d${m?'m':''}"><path d="M54 22 C54 22 33 47 33 63 A21 21 0 0 0 75 63 C75 47 54 22 54 22Z"/></clipPath></defs>` +
+               `<path d="M54 22 C54 22 33 47 33 63 A21 21 0 0 0 75 63 C75 47 54 22 54 22Z" fill="${m ? '#000' : '#E07A00'}"/>` +
+               `<g clip-path="url(#d${m?'m':''})">${wrench(m ? '#fff' : '#1E2A36', 66, 84, -32, 0.98)}</g>`,
+    bg: '#1E2A36' },
+  C: { name: 'C レンチの針の燃料計', note: '半円の燃料計の針がレンチ。アプリの「計器盤」とつながり、燃費と整備を 1 つの形で表す。',
+    fg: (m) => {
+      const cx = 54, cy = 66, r = 27;
+      let ticks = '';
+      for (let i = 0; i <= 6; i++) {
+        const a = Math.PI - i * Math.PI / 6;
+        const x1 = cx + Math.cos(a) * (r - 1), y1 = cy - Math.sin(a) * (r - 1);
+        const x2 = cx + Math.cos(a) * (r - 8), y2 = cy - Math.sin(a) * (r - 8);
+        ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${m ? '#000' : (i === 0 ? '#FF6B4A' : '#9BE15D')}" stroke-width="3.2" stroke-linecap="round"/>`;
+      }
+      const arc = `<path d="M${cx - r - 4} ${cy} A${r + 4} ${r + 4} 0 0 1 ${cx + r + 4} ${cy}" fill="none" stroke="${m ? '#000' : '#9BE15D'}" stroke-width="3.5" stroke-linecap="round"/>`;
+      return arc + ticks + wrench(m ? '#000' : '#E07A00', cx, cy, 38, 0.72) + `<circle cx="${cx}" cy="${cy}" r="5" fill="${m ? '#000' : '#E07A00'}"/>`;
+    },
+    bg: '#14202B' },
+  D: { name: 'D クリップボード', note: 'オレンジの地に白いクリップボード。しずくの横に記録の行が並ぶ。「記録する」がいちばん直接に伝わる。',
+    fg: (m) => {
+      const ink = m ? '#000' : '#1E2A36';
+      const drop = 'M0 -11 C0 -11 -8 -2 -8 3 A8 8 0 0 0 8 3 C8 -2 0 -11 0 -11Z';
+      return `<rect x="33" y="28" width="42" height="54" rx="6" fill="${m ? '#000' : '#FFFFFF'}"/>` +
+        `<rect x="44" y="23" width="20" height="10" rx="4" fill="${ink}" ${m ? 'stroke="#fff" stroke-width="2.5"' : ''}/>` +
+        (m ? '' : `<path transform="translate(44 49)" d="${drop}" fill="#E07A00"/>` +
+        `<rect x="55" y="44" width="14" height="4" rx="2" fill="${ink}"/><rect x="55" y="52" width="10" height="4" rx="2" fill="${ink}"/>` +
+        `<rect x="39" y="63" width="30" height="4" rx="2" fill="#B9C3CC"/><rect x="39" y="71" width="22" height="4" rx="2" fill="#B9C3CC"/>`) +
+        wrench(m ? '#000' : ink, 66, 82, 32, 0.58, m ? '#fff' : '#E07A00');
+    },
+    bg: '#E07A00' },
+  E: { name: 'E 整備手帳', note: '紺の地に、表紙にしずくとレンチの印がある手帳。オレンジのしおり付き。ディーラーの整備手帳を思わせる。',
+    fg: (m) => {
+      const drop = 'M54 36 C54 36 42 50 42 59 A12 12 0 0 0 66 59 C66 50 54 36 54 36Z';
+      return `<rect x="34" y="27" width="42" height="55" rx="5" fill="${m ? '#000' : '#F4F1EA'}"/>` +
+        `<rect x="34" y="27" width="7" height="55" rx="3" fill="${m ? '#000' : '#C9CFD6'}"/>` +
+        `<path d="M66 27 h7 v15 l-3.5 -3 l-3.5 3z" fill="${m ? '#fff' : '#E07A00'}"/>` +
+        `<defs><clipPath id="e${m?'m':''}"><path d="${drop}"/></clipPath></defs>` +
+        `<path d="${drop}" fill="${m ? '#fff' : '#E07A00'}"/>` +
+        `<g clip-path="url(#e${m?'m':''})">${wrench(m ? '#000' : '#1E2A36', 60, 74, -32, 0.62)}</g>` +
+        `<rect x="45" y="74" width="20" height="3" rx="1.5" fill="${m ? '#fff' : '#9AA5B1'}"/>`;
+    },
+    bg: '#1E2A36' },
+  F: { name: 'F しずくとレンチ＋チェック', note: 'B に記録のチェックを足した形。しずくの右下に、チェックの付いた小さな記録の札を重ねる。',
+    fg: (m) => {
+      const drop = 'M50 24 C50 24 31 47 31 62 A19 19 0 0 0 69 62 C69 47 50 24 50 24Z';
+      return `<defs><clipPath id="f${m?'m':''}"><path d="${drop}"/></clipPath></defs>` +
+        `<path d="${drop}" fill="${m ? '#000' : '#E07A00'}"/>` +
+        `<g clip-path="url(#f${m?'m':''})">${wrench(m ? '#fff' : '#1E2A36', 60, 82, -32, 0.9)}</g>` +
+        `<rect x="58" y="58" width="22" height="24" rx="4" fill="${m ? '#000' : '#FFFFFF'}" stroke="${m ? '#fff' : '#1E2A36'}" stroke-width="2.5"/>` +
+        `<path d="M63 70 l4 4 l8 -9" fill="none" stroke="${m ? '#fff' : '#2FA84F'}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    },
+    bg: '#1E2A36' },
+  G: { name: 'G 整備手帳（給油機）', note: 'E の表紙の印を給油機とレンチに替えたもの。紺の地に手帳、オレンジのしおり。',
+    fg: (m) => `<rect x="34" y="27" width="42" height="55" rx="5" fill="${m ? '#000' : '#F4F1EA'}"/>` +
+      `<rect x="34" y="27" width="7" height="55" rx="3" fill="${m ? '#000' : '#C9CFD6'}"/>` +
+      `<path d="M66 27 h7 v15 l-3.5 -3 l-3.5 3z" fill="${m ? '#fff' : '#E07A00'}"/>` +
+      `<path transform="translate(42 37) scale(1.3)" d="${PUMP}" fill="${m ? '#fff' : '#E07A00'}"/>` +
+      wrench(m ? '#fff' : '#1E2A36', 66, 72, 30, 0.42, m ? '#000' : '#F4F1EA') +
+      `<rect x="45" y="75" width="20" height="3" rx="1.5" fill="${m ? '#fff' : '#9AA5B1'}"/>`,
+    bg: '#1E2A36' },
+  H: { name: 'H クリップボード（給油機）', note: 'D のしずくを給油機に替えたもの。オレンジの地に白いクリップボード、記録の行とレンチ。',
+    fg: (m) => {
+      const ink = m ? '#000' : '#1E2A36';
+      return `<rect x="33" y="28" width="42" height="54" rx="6" fill="${m ? '#000' : '#FFFFFF'}"/>` +
+        `<rect x="44" y="23" width="20" height="10" rx="4" fill="${ink}" ${m ? 'stroke="#fff" stroke-width="2.5"' : ''}/>` +
+        (m ? '' : `<path transform="translate(35 39) scale(0.85)" d="${PUMP}" fill="#E07A00"/>` +
+        `<rect x="56" y="43" width="13" height="4" rx="2" fill="${ink}"/><rect x="56" y="51" width="9" height="4" rx="2" fill="${ink}"/>` +
+        `<rect x="39" y="63" width="30" height="4" rx="2" fill="#B9C3CC"/><rect x="39" y="71" width="22" height="4" rx="2" fill="#B9C3CC"/>`) +
+        wrench(m ? '#000' : ink, 66, 82, 32, 0.58, m ? '#fff' : '#E07A00');
+    },
+    bg: '#E07A00' },
+  I: { name: 'I 記録表の窓の給油機', note: 'A の給油機の窓を記録の行に替えたもの。オレンジの地に白い給油機、窓に記録、紺のレンチ。',
+    fg: (m) => `<path transform="translate(22 27) scale(2.1)" d="${PUMP}" fill="${m ? '#000' : '#FFFFFF'}"/>` +
+      `<rect x="34.6" y="37.5" width="12.6" height="10.5" fill="${m ? '#fff' : '#FFFFFF'}"/>` +
+      `<rect x="36" y="39.5" width="9" height="2.4" rx="1.2" fill="${m ? '#000' : '#1E2A36'}"/>` +
+      `<rect x="36" y="44" width="6" height="2.4" rx="1.2" fill="${m ? '#000' : '#1E2A36'}"/>` +
+      wrench(m ? '#000' : '#1E2A36', 62, 81, 28, 0.92, m ? '#fff' : '#E07A00'),
+    bg: '#E07A00' },
+};
+
+function icon(d, size, shape, mono = false, monoBg = '#d9e3ec') {
+  const clip = shape === 'circle' ? '<circle cx="54" cy="54" r="36"/>' : '<rect x="18" y="18" width="72" height="72" rx="22"/>';
+  const id = 'c' + Math.random().toString(36).slice(2);
+  return `<svg width="${size}" height="${size}" viewBox="18 18 72 72"><defs><clipPath id="${id}">${clip}</clipPath></defs>
+    <g clip-path="url(#${id})"><rect x="0" y="0" width="108" height="108" fill="${mono ? monoBg : d.bg}"/>${mono ? `<g opacity="0.85" style="filter:none">${d.fg(true).replaceAll('#000', '#24323f').replaceAll('"#fff"', '"' + monoBg + '"')}</g>` : d.fg(false)}</g></svg>`;
+}
+function home(d, light) {
+  const dummies = ['#5c7cfa', '#2fb380', '#e8590c', '#868e96', '#d6336c', '#1098ad', '#f59f00'];
+  let cells = '';
+  for (let i = 0; i < 8; i++) {
+    if (i === 5) cells += `<div class="app">${icon(d, 48, 'circle')}<span>car-log</span></div>`;
+    else cells += `<div class="app"><div class="dummy" style="background:${dummies[i % 7]}"></div><span>アプリ</span></div>`;
+  }
+  return `<div class="home ${light ? 'light' : ''}">${cells}</div>`;
+}
+const rows = document.getElementById('rows');
+const only = new URLSearchParams(location.search).get('only');
+for (const [k, d] of Object.entries(designs)) {
+  if (only && !only.split(',').includes(k)) continue;
+  rows.insertAdjacentHTML('beforeend', `<div class="row"><div><h2>${d.name}</h2><p>${d.note}</p></div>
+  <div class="set">
+    <div>${icon(d, 160, 'circle')}<div class="cap">丸</div></div>
+    <div>${icon(d, 160, 'squircle')}<div class="cap">角丸</div></div>
+    <div>${home(d, false)}<div class="cap">ホーム（48dp）</div></div>
+    <div>${icon(d, 48, 'circle', true)}<div class="cap">テーマ</div></div>
+  </div></div>`);
+}
+</script>
+</body></html>
