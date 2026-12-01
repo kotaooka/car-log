@@ -23,6 +23,8 @@ jobs:
         run: ./gradlew test --stacktrace
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
+      - name: Shrink release code with R8
+        run: ./gradlew :app:minifyReleaseWithR8 --stacktrace
       - uses: actions/upload-artifact@v7
         with:
           name: car-log-pr${{ github.event.number }}-debug
