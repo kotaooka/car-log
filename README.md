@@ -1,12 +1,34 @@
-# car-log
+<div align="center">
 
-車 1 台の給油・燃費・整備を記録する Android アプリです。満タン法で燃費を計算し、次の整備（オイル交換・車検など）までの残りの距離と日数を表示します。記録は端末の中に保存し、アプリから外部に送信しません（端末の Google バックアップが有効なら、記録もそのバックアップに含まれます）。
+<h1>car-log</h1>
 
-| ホーム | 給油の記録 | 履歴 | グラフ | 整備項目 |
-|---|---|---|---|---|
-| <img src="docs/screens/home.png" width="160" alt="ホーム"> | <img src="docs/screens/fuel.png" width="160" alt="給油の記録"> | <img src="docs/screens/history.png" width="160" alt="履歴"> | <img src="docs/screens/charts.png" width="160" alt="グラフ"> | <img src="docs/screens/items.png" width="160" alt="整備項目"> |
+<p><b>車 1 台の給油・燃費・整備を記録する Android アプリです。</b></p>
 
-画面はエミュレーターにサンプルの記録を入れて撮ったものです。
+<p>
+<a href="https://github.com/kotaooka/car-log/releases/latest"><b>ダウンロード（APK）</b></a> ·
+<a href="#できること"><b>できること</b></a> ·
+<a href="#インストール"><b>インストール</b></a>
+</p>
+
+<p>
+<a href="https://github.com/kotaooka/car-log/releases/latest"><img src="https://img.shields.io/github/v/release/kotaooka/car-log?style=flat&color=3B7A57" alt="Release"></a>
+<img src="https://img.shields.io/badge/Android-APK-3B7A57?style=flat" alt="Android APK">
+<a href="LICENSE"><img src="https://img.shields.io/github/license/kotaooka/car-log?style=flat&color=3B7A57" alt="License"></a>
+</p>
+
+<p>
+<img src="docs/screens/home.png" width="160" alt="ホーム">
+<img src="docs/screens/fuel.png" width="160" alt="給油の記録">
+<img src="docs/screens/history.png" width="160" alt="履歴">
+<img src="docs/screens/charts.png" width="160" alt="グラフ">
+<img src="docs/screens/items.png" width="160" alt="整備項目">
+</p>
+
+<p><sub>画面はエミュレーターにサンプルの記録を入れて撮ったものです。</sub></p>
+
+</div>
+
+満タン法で燃費を計算し、次の整備（オイル交換・車検など）までの残りの距離と日数を表示します。記録は端末の中に保存し、アプリから外部に送信しません（端末の Google バックアップが有効なら、記録もそのバックアップに含まれます）。
 
 ## できること
 
