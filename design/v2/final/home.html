@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>car-log v2 A 地図に立つ車</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;700&family=Overpass:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --mist:#EEF1F0;--road:#D5DBDA;--ink:#1C2426;--sub:#4C5A5D;--copper:#A8481F;--on-copper:#FFFFFF;--warn:#B85C00;
+  --line:#BAC4C3;--panel:rgba(250,252,251,.9);--panel-solid:#FAFCFB;--ring:rgba(255,255,255,.82);--ring-edge:#C3CCCB;
+  --land:#DFE6E4;--shadow:28,36,38;--desk1:#8E999A;--desk2:#667173;
+  --ui:"M PLUS 1p",system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;
+  --num:"Overpass","M PLUS 1p",system-ui,sans-serif;
+  --stop:cubic-bezier(.05,.7,.1,1);--std:cubic-bezier(.2,0,0,1);--out:cubic-bezier(.3,0,1,1);
+  --xl:54px;--l:30px;--m:16px;--s:13px;
+}
+[data-theme=dark]{
+  --mist:#162024;--road:#26343A;--ink:#EAF0EF;--sub:#A9B8BB;--copper:#F0925F;--on-copper:#23120A;--warn:#FFB454;
+  --line:#40525A;--panel:rgba(30,43,49,.9);--panel-solid:#1E2B31;--ring:rgba(38,52,58,.86);--ring-edge:#4A5E66;
+  --land:#1C2A30;--shadow:4,8,10;--desk1:#2B383D;--desk2:#1A2429;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--mist)}
+body{font:400 var(--m)/1.5 var(--ui);color:var(--ink);-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0}
+button{cursor:pointer;touch-action:manipulation}
+svg{display:block}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.icon{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.app{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:clip;background:var(--mist)}
+.world{position:absolute;inset:0;overflow:hidden;background:var(--land)}
+.map{position:absolute;left:0;top:0;width:980px;height:1080px;transform-origin:0 0;will-change:transform}
+.map svg{width:980px;height:1080px}
+.veil{position:absolute;inset:0;pointer-events:none}
+.veil-home{background:
+  linear-gradient(180deg,var(--mist) 0,var(--mist) 21%,color-mix(in srgb,var(--mist) 82%,transparent) 26%,color-mix(in srgb,var(--mist) 34%,transparent) 34%,transparent 41%),
+  linear-gradient(0deg,var(--mist) 0,var(--mist) 42%,color-mix(in srgb,var(--mist) 90%,transparent) 44.5%,color-mix(in srgb,var(--mist) 52%,transparent) 48%,color-mix(in srgb,var(--mist) 16%,transparent) 52%,transparent 56%)}
+.veil-sheet{background:linear-gradient(180deg,var(--mist) 0,color-mix(in srgb,var(--mist) 92%,transparent) 9.5%,color-mix(in srgb,var(--mist) 50%,transparent) 12.5%,transparent 15.5%)}
+.place{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity}
+.place span{display:block;white-space:nowrap;font-size:var(--s);font-weight:700;line-height:1;padding:7px 9px;border-radius:6px;background:var(--panel-solid);box-shadow:0 2px 8px rgba(var(--shadow),.22)}
+.dot{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px;border-radius:50%;background:var(--panel-solid);border:5px solid var(--copper);box-shadow:0 1px 5px rgba(var(--shadow),.4);will-change:transform,opacity}
+.car{position:absolute;left:0;top:0;width:444px;height:444px;transform-origin:50% 50%;will-change:transform;pointer-events:none}
+.car .body{position:absolute;inset:0;transform-origin:50% 66%;will-change:transform}
+.car img{position:absolute;inset:0;width:100%;height:100%;visibility:hidden}
+.top{position:absolute;left:20px;right:20px;top:44px}
+.home-top{will-change:transform,opacity}
+.name{display:flex;align-items:center;height:40px;font-size:18px;font-weight:700}
+.odo{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+.odo b{font-size:var(--xl);font-weight:600;line-height:1;letter-spacing:-.025em}
+.odo i{font-style:normal;font-size:20px;font-weight:600}
+.odo small{font-size:var(--s);color:var(--sub);font-weight:500}
+.eco{display:flex;align-items:baseline;gap:6px;margin-top:6px;font-size:14px;color:var(--sub);font-weight:500}
+.eco b{font-size:20px;font-weight:600;color:var(--ink);line-height:1}
+.eco [data-avg]{margin-left:6px}
+.round{position:absolute;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--ring);border:1px solid var(--ring-edge);transition:transform .15s var(--std)}
+.round:active,.act:active .disc{transform:scale(.94)}
+.trip-top{display:flex;gap:14px;align-items:center;will-change:transform,opacity}
+.trip-top .round{position:static;flex:none}
+.trip-top p{font-size:var(--s);font-weight:500;line-height:1.3;color:var(--sub)}
+.trip-top strong{display:flex;align-items:baseline;gap:5px;font-weight:600;font-size:var(--l);line-height:1.1}
+.trip-top strong i{font-style:normal;font-size:16px;margin-right:8px}
+.foot{position:absolute;left:20px;right:20px;top:500px;will-change:transform,opacity}
+.alert{display:flex;align-items:center;gap:10px;height:48px;width:212px;flex-direction:row-reverse;white-space:nowrap;position:relative;font-size:15px;font-weight:700}
+.alert::before{content:"";position:absolute;right:12px;bottom:37px;width:1.5px;height:20px;background:var(--warn)}
+.alert .icon{color:var(--warn);stroke-width:2}
+.alert em{font-style:normal;font-weight:500}
+.range{margin-top:12px}
+.range .fig{display:flex;align-items:baseline;gap:5px}
+.range .fig b{font-size:var(--l);font-weight:600;line-height:1}
+.range .fig i{font-style:normal;font-weight:600;font-size:16px}
+.range .fig span{margin-left:8px;font-size:var(--s);color:var(--sub);font-weight:500}
+.bar{display:block;position:relative;height:4px;margin-top:8px;border-radius:2px;background:var(--line);overflow:hidden}
+.bar span{position:absolute;inset:0;border-radius:2px;background:var(--copper);transform-origin:0 50%}
+.acts{display:flex;justify-content:space-between;margin-top:24px;padding:0 14px}
+.act{display:flex;flex-direction:column;align-items:center;gap:7px;width:96px;font-size:14px;font-weight:700;line-height:1.2}
+.disc{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--ring);border:1px solid var(--ring-edge);transition:transform .15s var(--std)}
+.act.main .disc{background:var(--copper);border-color:transparent;color:var(--on-copper);box-shadow:0 8px 18px -6px color-mix(in srgb,var(--copper) 70%,transparent)}
+.panel{position:absolute;left:0;right:0;top:0;border-radius:26px 26px 0 0;background:var(--panel);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 -10px 34px rgba(var(--shadow),.16),inset 0 1px 0 rgba(255,255,255,.28);will-change:transform;display:flex;flex-direction:column}
+[data-theme=dark] .panel{box-shadow:0 -10px 34px rgba(var(--shadow),.5),inset 0 1px 0 rgba(255,255,255,.1)}
+.grab{display:block;width:100%;text-align:left;padding:0 20px 14px;touch-action:none;cursor:grab;flex:none;border-radius:26px 26px 0 0}
+.grab:focus-visible{outline-offset:-6px}
+.handle{display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:10px auto 12px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.sum span{display:block;font-size:14px;font-weight:700;line-height:1.4}
+.sum strong{display:flex;align-items:baseline;gap:4px;font-weight:600;font-size:var(--l);line-height:1.2}
+.sum strong i{font-style:normal;font-size:16px}
+.sum small{display:block;font-size:var(--s);color:var(--sub);font-weight:500;line-height:1.4}
+.more{min-height:0;flex:1;display:flex;flex-direction:column}
+.tabs{display:flex;gap:4px;padding:0 16px;flex:none}
+.tabs button{position:relative;min-width:72px;height:48px;font-weight:500;color:var(--sub)}
+.tabs button::after{content:"";position:absolute;left:16px;right:16px;bottom:5px;height:3px;border-radius:2px;background:var(--ink);transform:scaleX(0);transition:transform .16s var(--std)}
+.tabs [aria-selected=true]{color:var(--ink);font-weight:700}
+.tabs [aria-selected=true]::after{transform:none}
+.list{overflow:auto;flex:1;padding:2px 12px 28px;overscroll-behavior:contain}
+.list h3{font-size:var(--s);font-weight:700;color:var(--sub);padding:8px 8px 2px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;min-height:64px;align-content:center;text-align:left;padding:8px;border-radius:14px;transition:background-color .15s}
+.row b{font-weight:500;font-size:15px;line-height:1.35}
+.row small{font-size:var(--s);color:var(--sub);line-height:1.3}
+.row .v{font-size:20px;font-weight:600;text-align:right;line-height:1.35}
+.row .v i{font-style:normal;font-size:14px;margin-left:3px}
+.row small:last-child{text-align:right}
+.row[aria-pressed=true]{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.row[aria-pressed=true] b{font-weight:700}
+.care{grid-template-columns:24px 1fr auto;align-items:center}
+.care .icon{width:22px;height:22px;color:var(--sub)}
+.care.soon .icon{color:var(--warn)}
+.care .bar{grid-column:2/4;height:3px;margin:2px 0 0}
+.care .bar span{background:var(--sub)}
+.care.soon .bar span{background:var(--warn)}
+.fuel{position:absolute;inset:0;background:var(--mist);visibility:hidden;transform:translateY(100%);transition:transform .38s var(--out),visibility 0s .38s;display:flex;flex-direction:column}
+.fuel.on{visibility:visible;transform:none;transition:transform .5s var(--stop)}
+.photo{position:relative;height:346px;flex:none;overflow:hidden;background:radial-gradient(120% 90% at 22% 8%,var(--desk1),var(--desk2))}
+.photo::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.16),transparent 42%,rgba(0,0,0,.2));pointer-events:none}
+.paper{position:absolute;left:104px;top:52px;width:244px;height:316px;padding:18px 20px;color:#23292A;transform:rotate(-2.6deg);transform-origin:50% 40%;font-size:12px;line-height:1.35;
+  background:linear-gradient(96deg,rgba(90,100,100,.13),transparent 12%,transparent 46%,rgba(90,100,100,.09) 50%,transparent 55%,transparent 90%,rgba(90,100,100,.16)),linear-gradient(180deg,#FDFDFB,#F3F4F0);box-shadow:0 1px 2px rgba(0,0,0,.35),0 18px 26px rgba(0,0,0,.34)}
+.paper h2{font-size:17px;font-weight:700;text-align:center;line-height:1.2}
+.paper .when{text-align:center;margin:3px 0 8px;padding-bottom:8px;border-bottom:1px dashed #8C9697}
+.paper dl{display:grid;gap:8px}
+.paper dl div{display:flex;justify-content:space-between;align-items:baseline}
+.paper dd{font-size:15px;font-weight:600;line-height:1.1;padding:6px 7px 3px;margin-right:-7px;border-radius:3px;position:relative}
+.paper .sum-yen{border-top:1px solid #5C6668;margin-top:3px;padding-top:6px}
+.paper .sum-yen dt{font-weight:700;font-size:14px}
+.paper .sum-yen dd{font-size:21px;font-weight:700}
+.paper dd::before{content:"";position:absolute;inset:0;border-radius:3px;background:#A8481F;opacity:.17;transform-origin:0 50%;transition:transform .3s var(--std)}
+.paper .faint dd::before{background:none;opacity:1;border:1.5px dashed #9A4B00}
+.paper .faint{border-top:1px dashed #8C9697;margin-top:4px;padding-top:7px}
+.paper .faint dd>span{opacity:.46;filter:blur(.5px)}
+.scan .paper dd::before{transform:scaleX(0)}
+.light{position:absolute;left:0;right:0;top:0;height:110px;background:linear-gradient(0deg,rgba(255,255,255,.75),rgba(255,255,255,.14) 10%,transparent);opacity:0;pointer-events:none}
+.fuel .back{left:16px;top:44px;background:var(--panel-solid);z-index:2}
+.form{flex:1;display:flex;flex-direction:column;padding:18px 20px 24px;min-height:0;overflow:auto}
+.form h1{font-size:20px;font-weight:700;line-height:1.3;margin-bottom:4px}
+.f{display:grid;grid-template-columns:1fr auto;align-items:center;height:58px;border-bottom:1px solid var(--line)}
+.f label{font-size:15px;font-weight:500}
+.f div{display:flex;align-items:baseline;gap:2px}
+.f input{width:138px;height:48px;text-align:right;font-size:24px;font-weight:600;border-radius:8px;padding-right:6px}
+.f input:focus-visible{outline-offset:-4px}
+.f i{font-style:normal;font-size:14px;width:38px;color:var(--sub);font-weight:500}
+.doubt{margin:14px -8px 0;padding:0 8px 8px;border-radius:14px;border:1.5px solid var(--warn);background:color-mix(in srgb,var(--warn) 9%,transparent);transition:border-color .2s,background-color .2s}
+.doubt .f{border:0}
+.f label small{display:block;font-size:var(--s);color:var(--sub);line-height:1.3}
+.say{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;font-size:var(--s);line-height:1.4;font-weight:500}
+.say .icon{width:22px;height:22px;color:var(--warn);stroke-width:2}
+.say button{height:48px;padding:0 11px;border-radius:24px;font-weight:700;font-size:13px;border:1.5px solid var(--ink)}
+.doubt.sure{border-color:var(--line);background:transparent}
+.sure .say .icon{color:var(--ink)}
+.sure .say button{visibility:hidden}
+.res{display:flex;justify-content:space-between;align-items:center;min-height:60px;margin-top:6px}
+.full{display:flex;align-items:center;gap:10px;height:48px;font-size:15px;font-weight:500}
+.full span{width:48px;height:28px;border-radius:14px;background:var(--sub);padding:3px;transition:background-color .16s}
+.full span::after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:var(--panel-solid);transition:transform .16s var(--std)}
+.full[aria-checked=true] span{background:var(--ink)}
+.full[aria-checked=true] span::after{transform:translateX(20px)}
+.res p{display:flex;align-items:baseline;gap:5px;font-size:14px;font-weight:500}
+.res p b{font-size:var(--l);font-weight:600;line-height:1}
+.save{flex:none;height:56px;margin-top:auto;border-radius:28px;background:var(--copper);color:var(--on-copper);font-weight:700;font-size:17px;transition:transform .15s var(--std)}
+.save:active{transform:scale(.98)}
+.fly{position:absolute;left:0;top:0;z-index:5;white-space:nowrap;font-weight:600;font-size:24px;line-height:1;color:var(--ink);transform-origin:0 0;pointer-events:none}
+.toast{position:absolute;left:20px;right:20px;top:42px;min-height:42px;padding:6px 16px;border-radius:14px;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--mist);font-weight:700;font-size:15px;transform:translateY(-120px);transition:transform .28s var(--out);z-index:6}
+.toast.on{transform:none;transition:transform .4s var(--stop)}
+.finger{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(28,36,38,.28);border:2px solid rgba(255,255,255,.85);z-index:9;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}}
+@media (prefers-reduced-transparency:reduce){.panel{background:var(--panel-solid);backdrop-filter:none;-webkit-backdrop-filter:none}.round,.disc{background:var(--panel-solid)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.panel{background:var(--panel-solid)}}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="world" aria-hidden="true">
+    <div class="map"></div>
+    <div class="veil veil-sheet"></div>
+    <div class="veil veil-home"></div>
+    <div class="dot"></div>
+    <div class="place"><span></span></div>
+  </div>
+  <section class="top home-top" aria-label="車の状態">
+    <h1 class="name"></h1>
+    <p class="odo"><b class="num" data-odo></b><i class="num">km</i><small>推定の総走行距離</small></p>
+    <p class="eco">燃費 <b class="num" data-eco></b><span class="num">km/L</span><span data-avg></span></p>
+  </section>
+  <section class="foot" aria-label="操作">
+    <button class="alert" data-do="care"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3.6 21.4 20H2.6Z"/><path d="M12 10v4.6M12 17.2v.1"/></svg><span data-alert></span></button>
+    <div class="range">
+      <p class="fig"><b class="num" data-range></b><i class="num">km</i><span>走れる距離（推定）</span></p>
+      <div class="bar"><span data-bar></span></div>
+    </div>
+    <div class="acts">
+      <button class="act main" data-do="fuel"><span class="disc"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8.5h3.2L9 5.6h6l1.8 2.9H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1Z"/><path d="M12 9.8c1.5 1.9 2.3 3 2.3 4.1a2.3 2.3 0 0 1-4.6 0c0-1.1.8-2.2 2.3-4.1Z"/></svg></span>給油を撮る</button>
+      <button class="act" data-do="maintenance"><span class="disc"><svg class="icon" viewBox="0 0 24 24"><path d="M20.3 7.2a5 5 0 0 1-6.7 6L7.4 19.4a2 2 0 0 1-2.8-2.8l6.2-6.2a5 5 0 0 1 6-6.7L13.9 6.6l.5 3 3 .5Z"/></svg></span>整備を見る</button>
+      <button class="act" data-do="open"><span class="disc"><svg class="icon" viewBox="0 0 24 24"><path d="M12 21.5c4.6-4.7 7-8.1 7-11.3a7 7 0 1 0-14 0c0 3.2 2.4 6.6 7 11.3Z"/><path d="M10.3 13.3V7.2h2.3a1.9 1.9 0 0 1 0 3.8h-2.3"/></svg></span>駐車位置</button>
+    </div>
+  </section>
+  <section class="top trip-top" aria-live="polite" aria-label="選んだ走行">
+    <button class="round" data-do="close" aria-label="車の画面に戻る"><svg class="icon" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></svg></button>
+    <div><strong class="num"><span data-tkm></span><i>km</i><span data-tmin></span><i>分</i></strong><p data-twhen></p></div>
+  </section>
+  <div class="car" aria-hidden="true"></div>
+  <section class="panel" aria-label="走行・給油・整備の記録">
+    <button class="grab" aria-expanded="false" aria-label="記録を開く"><span class="handle"></span><span class="sum"></span></button>
+    <div class="more">
+      <div class="tabs" role="tablist"><button role="tab" data-tab="trips">走行</button><button role="tab" data-tab="fuels">給油</button><button role="tab" data-tab="cares">整備</button></div>
+      <div class="list" role="tabpanel"></div>
+    </div>
+  </section>
+  <section class="fuel" aria-label="給油の確認">
+    <button class="round back" data-do="back" aria-label="保存せずに戻る"><svg class="icon" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></svg></button>
+    <div class="photo"><div class="paper"></div><div class="light"></div></div>
+    <form class="form" novalidate></form>
+  </section>
+  <div class="toast" role="status"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12.5 4.6 4.5L19 7.5"/></svg><span></span></div>
+  <div class="finger"></div>
+</main>
+<script src="../data.js"></script>
+<script src="../map.js"></script>
+<script>
+const D = window.DATA, M = window.MAP, q = new URLSearchParams(location.search);
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const theme = q.get("theme") || (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light");
+document.documentElement.dataset.theme = theme;
+const dark = theme === "dark", calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const fmt = n => Number(n).toLocaleString("ja-JP");
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const app = $(".app"), W = app.clientWidth, H = app.clientHeight;
+
+const turns = 16;
+$(".car").innerHTML = `<div class="body">${Array.from({ length: turns }, (_, i) => `<img src="car/orbit-${theme}-${String(i).padStart(2, "0")}.webp" alt="">`).join("")}</div>`;
+const frames = $$(".car img");
+
+const mapColors = dark
+  ? { land: "#1C2A30", park: "#1D322F", water: "#1C3A44", minor: "#293A41", major: "#3B4F57", casing: "#152126" }
+  : { land: "#DFE6E4", park: "#CBDACD", water: "#BFD3D6", minor: "#F0F4F3", major: "#FFFFFF", casing: "#C3CDCB" };
+$(".map").innerHTML = M.svg(mapColors, { route: dark ? "#F0925F" : "#A8481F", viewBox: "-40 -40 980 1080" });
+const north = "M162 548C170 620 250 690 360 700C300 560 340 420 320 320C313 285 299.9 252.5 284.9 217.2";
+const route = $(".map .route"), casing = route.cloneNode();
+casing.setAttribute("class", "casing"); casing.setAttribute("stroke", dark ? "#162024" : "#FFFFFF"); casing.setAttribute("stroke-width", 17);
+route.setAttribute("stroke-width", 10); route.before(casing);
+
+const R = D.receipt, peek = H - 154, open = Math.min(430, H * .47);
+let p = 0, drawn = 0, trip = 0, tab = "trips", pitch = 0, anim = 0, shownRange = D.car.rangeKm, ends;
+const ground = 484, P = 820;
+const camera = { cx: W / 2, cy: ground, tilt: 54, s: 1.12, mx: 470, my: 800 }, flat = { cx: W / 2, cy: 280, tilt: 0, s: .5, mx: W + 66, my: 490 };
+const cam = t => { const e = smooth(0, 1, t), o = {}; for (const k in camera) o[k] = mix(camera[k], flat[k], e); return o; };
+const project = (c, x, y) => { const a = c.tilt * Math.PI / 180, X = (x - c.mx) * c.s, Y = (y - c.my) * c.s, f = P / (P - Y * Math.sin(a)); return [c.cx + X * f, c.cy + Y * Math.cos(a) * f]; };
+const fade = (el, o, y = 0) => { el.style.opacity = o; el.style.transform = `translateY(${y}px)`; el.style.visibility = o < .02 ? "hidden" : "visible"; };
+
+function drawRoute(t) {
+  const home = D.trips[trip].to === D.car.parkedPlace;
+  for (const el of [route, casing]) {
+    el.style.strokeDasharray = "1 2"; el.style.strokeDashoffset = home ? -(1 - t) : 1 - t; el.style.opacity = t > .004 ? 1 : 0;
+  }
+  const len = route.getTotalLength(), head = route.getPointAtLength(len * (home ? 1 - t : t));
+  return [head.x, head.y];
+}
+function paint() {
+  const c = cam(p);
+  $(".map").style.transform = `translate(${c.cx}px,${c.cy}px) perspective(${P}px) rotateX(${c.tilt}deg) scale(${c.s}) translate(${-c.mx - 40}px,${-c.my - 40}px)`;
+  const t = Math.min(drawn, smooth(.3, 1, p)), head = drawRoute(t);
+  const far = project(c, ends.x, ends.y), dot = t < 1 ? project(c, ...head) : far;
+  $(".dot").style.cssText = `transform:translate(${dot[0]}px,${dot[1]}px);opacity:${smooth(.35, .6, p)}`;
+  const tag = $(".place"), half = tag.offsetWidth / 2, x = clamp(far[0], half + 14, W - half - 14);
+  tag.style.cssText = `transform:translate(${x - half}px,${far[1] - 41}px);opacity:${smooth(.72, .95, p)}`;
+  const spot = project(flat, ...M.car), e = smooth(0, 1, p), k = mix(1, .21, Math.pow(e, .82));
+  const cx = mix(W / 2, spot[0], e), cy = mix(ground - 72, spot[1], e);
+  $(".car").style.transform = `translate(${cx - 222}px,${cy - 222}px) rotate(${-23 * smooth(.45, 1, p)}deg) scale(${k})`;
+  const shown = Math.round(smooth(0, 1, p) * (turns - 1));
+  frames.forEach((f, i) => f.style.visibility = i === shown ? "visible" : "hidden");
+  $(".body").style.transform = `rotate(${pitch}deg)`;
+  $(".veil-home").style.opacity = 1 - smooth(.1, .8, p);
+  $(".veil-sheet").style.opacity = smooth(.3, .9, p);
+  fade($(".home-top"), 1 - smooth(.05, .42, p), -18 * p);
+  fade($(".foot"), 1 - smooth(.02, .4, p), 26 * p);
+  fade($(".trip-top"), smooth(.55, .95, p), 12 * (1 - p));
+  $(".more").style.opacity = smooth(.05, .5, p); $(".more").style.visibility = p < .05 ? "hidden" : "visible";
+  $(".panel").style.transform = `translateY(${mix(peek, open, p)}px)`;
+}
+function settle(to, v = 0, k = 70) {
+  cancelAnimationFrame(anim);
+  $(".grab").setAttribute("aria-expanded", to === 1); $(".grab").setAttribute("aria-label", to ? "記録を閉じる" : "記録を開く");
+  if (calm) { p = to; pitch = 0; paint(); return Promise.resolve(); }
+  return new Promise(done => {
+    let last = performance.now(); const c = 2 * Math.sqrt(k);
+    const step = now => {
+      const dt = Math.min(.032, (now - last) / 1000); last = now;
+      const a = k * (to - p) - c * v; v += a * dt; p += v * dt;
+      pitch += (clamp(a * .045, -1.2, 1.2) - pitch) * .16;
+      const end = Math.abs(to - p) < .0008 && Math.abs(v) < .01;
+      if (end) { p = to; pitch = 0; }
+      p = clamp(p); paint();
+      if (end) done(); else anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  });
+}
+function tween(ms, f) {
+  if (calm) { f(1); return Promise.resolve(); }
+  return new Promise(done => { const t0 = performance.now(); const s = n => { const t = clamp((n - t0) / ms); f(1 - Math.pow(1 - t, 3)); t < 1 ? requestAnimationFrame(s) : done(); }; requestAnimationFrame(s); });
+}
+function pickTrip(i, play) {
+  trip = i; const t = D.trips[i], d = t.from === "北山の展望台" || t.to === "北山の展望台" ? north : M.route;
+  route.setAttribute("d", d); casing.setAttribute("d", d); ends = route.getPointAtLength(route.getTotalLength());
+  $(".place span").textContent = t.to === D.car.parkedPlace ? t.from : t.to;
+  $("[data-tkm]").textContent = t.km.toFixed(1); $("[data-tmin]").textContent = t.min; $("[data-twhen]").textContent = `${t.day} ${t.start} から ${t.end}`;
+  $$(".row[data-i]").forEach(r => r.setAttribute("aria-pressed", +r.dataset.i === i));
+  if (play) tween(1000, v => { drawn = v; paint(); }); else drawn = 1;
+}
+const left = m => m.leftKm ? `あと ${fmt(m.leftKm)} km` : `あと ${m.leftDays} 日`;
+const warnIcon = `<svg class="icon" viewBox="0 0 24 24"><path d="M12 3.6 21.4 20H2.6Z"/><path d="M12 10v4.6M12 17.2v.1"/></svg>`, okIcon = `<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.7L16 9.5"/></svg>`;
+function showTab(name) {
+  tab = name; $$("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  let day = "";
+  $(".list").innerHTML = name === "trips"
+    ? D.trips.map((t, i) => `${t.day !== day ? `<h3>${day = t.day}</h3>` : ""}<button class="row" data-i="${i}" aria-pressed="${i === trip}"><b>${t.from}から${t.to}</b><span class="v num">${t.km.toFixed(1)}<i>km</i></span><small class="num">${t.start} から ${t.end}</small><small class="num">${t.min}分</small></button>`).join("")
+    : name === "fuels"
+    ? `<h3 class="num">${R.date}</h3><div class="row"><b>${R.station}</b><span class="v num">${fmt(R.yen)}<i>円</i></span><small class="num">${R.liters} L、${R.unitYen} 円/L</small><small class="num">${R.economy} km/L</small></div>`
+    : D.maintenance.map(m => `<div class="row care ${m.state}">${m.state === "soon" ? warnIcon : okIcon}<b>${m.name}</b><span class="num">${left(m)}</span><span class="bar"><span style="transform:scaleX(${m.ratio})"></span></span></div>`).join("");
+  $(".list").scrollTop = 0;
+}
+function setRange(km) { shownRange = km; $("[data-range]").textContent = Math.round(km); $("[data-bar]").style.transform = `scaleX(${km / D.car.rangeFullKm})`; }
+
+const today = D.trips.filter(t => t.day === "今日"), sum = k => today.reduce((a, t) => a + t[k], 0), mins = sum("min");
+$(".name").textContent = D.car.name; $("[data-odo]").textContent = fmt(D.car.odometerKm); $("[data-eco]").textContent = D.car.fuelEconomy;
+$("[data-avg]").textContent = `平均より ${(D.car.fuelEconomy - D.car.averageEconomy).toFixed(1)} 良い`;
+$("[data-alert]").innerHTML = `${D.maintenance[0].name} <em>${left(D.maintenance[0])}</em>`;
+$(".sum").innerHTML = `<span><span>今日の走行</span><strong class="num">${sum("km").toFixed(1)}<i>km</i></strong><small>${today.length}回、${Math.floor(mins / 60)}時間${mins % 60}分</small></span><span><span>今週の走行</span><strong class="num">${D.week.km}<i>km</i></strong><small>${D.week.trips}回、給油 ${fmt(D.week.fuelYen)}円</small></span>`;
+$(".panel").style.height = `${H - open}px`;
+const line = (k, label, v, unit) => `<div class="f"><label for="${k}">${label}</label><div><input class="num" id="${k}" name="${k}" inputmode="decimal" value="${v}"><i class="num">${unit}</i></div></div>`;
+$(".paper").innerHTML = `<h2>${R.station}</h2><p class="when num">${R.date} ${R.time}</p><dl><div><dt>レギュラー</dt><dd class="num" data-src="liters"><span>${R.liters} L</span></dd></div><div><dt>単価</dt><dd class="num" data-src="unitYen"><span>${R.unitYen} 円</span></dd></div><div class="sum-yen"><dt>合計</dt><dd class="num" data-src="yen"><span>${fmt(R.yen)} 円</span></dd></div><div class="faint"><dt>走行距離</dt><dd class="num" data-src="odometerKm"><span>${fmt(R.odometerKm)} km</span></dd></div></dl>`;
+$(".form").innerHTML = `<h1>読み取った内容を確認</h1>${line("liters", "給油量", R.liters, "L")}${line("unitYen", "単価", R.unitYen, "円/L")}${line("yen", "金額", fmt(R.yen), "円")}<div class="doubt">${line("odometerKm", "メーターの値<small data-since></small>", fmt(R.odometerKm), "km")}<div class="say" aria-live="polite"><span></span><span></span><button type="button" data-do="sure">確認済みにする</button></div></div><div class="res"><button type="button" class="full" role="switch" aria-checked="${R.fullTank}" data-do="full"><span></span>満タン</button><p>燃費 <b class="num" data-calc></b><span class="num">km/L</span></p></div><button class="save">給油を保存する</button>`;
+const val = id => parseFloat($("#" + id).value.replace(/[,，\s]/g, ""));
+function calc() {
+  const v = (val("odometerKm") - R.lastOdometerKm) / val("liters"), on = $(".full").getAttribute("aria-checked") === "true";
+  const since = val("odometerKm") - R.lastOdometerKm; $("[data-since]").textContent = since > 0 ? `前回から ${fmt(since)} km` : "前回の値より小さいです";
+  $("[data-calc]").textContent = on && isFinite(v) && v > 0 ? v.toFixed(1) : "--";
+}
+function setSure(on) {
+  $(".doubt").classList.toggle("sure", on); const s = $(".say").children;
+  s[0].innerHTML = on ? okIcon : warnIcon; s[1].innerHTML = on ? "確認済みです" : "印字が薄く、自信がありません<br>車のメーターで確かめてください";
+}
+const ids = ["liters", "unitYen", "yen", "odometerKm"];
+async function readReceipt() {
+  if (calm) return;
+  const f = $(".fuel"), inputs = ids.map(i => $("#" + i)), base = app.getBoundingClientRect();
+  f.classList.add("scan"); inputs.forEach(i => i.style.opacity = 0);
+  await wait(380);
+  $(".light").animate([{ transform: "translateY(-110px)", opacity: 1 }, { transform: "translateY(300px)", opacity: 1, offset: .9 }, { transform: "translateY(338px)", opacity: 0 }], { duration: 720, easing: "cubic-bezier(.4,0,.4,1)" });
+  await wait(300); f.classList.remove("scan"); await wait(260);
+  await Promise.all(inputs.map(async (el, n) => {
+    await wait(n * 110);
+    const a = $(`[data-src=${el.id}]`).getBoundingClientRect(), b = el.getBoundingClientRect(), ghost = document.createElement("span");
+    ghost.className = "fly num"; ghost.textContent = el.value; app.append(ghost);
+    const g = ghost.getBoundingClientRect(), s = 15 / 24, x0 = a.left - base.left + 6, y0 = a.top - base.top + 3, x1 = b.right - 6 - g.width - base.left, y1 = b.top - base.top + (b.height - g.height) / 2;
+    await ghost.animate([{ transform: `translate(${x0}px,${y0}px) scale(${s})`, color: "#23292A" }, { transform: `translate(${mix(x0, x1, .35)}px,${mix(y0, y1, .55)}px) scale(1.12)`, offset: .5 }, { transform: `translate(${x1}px,${y1}px) scale(1)` }], { duration: 560, easing: "cubic-bezier(.2,0,0,1)", fill: "forwards" }).finished;
+    el.style.opacity = ""; ghost.remove();
+  }));
+}
+function fuel(on, play) {
+  $(".fuel").classList.toggle("on", on);
+  for (const s of [".panel", ".foot", ".home-top", ".trip-top"]) $(s).inert = on;
+  if (!on) return;
+  ids.forEach(i => $("#" + i).value = i === "liters" || i === "unitYen" ? R[i] : fmt(R[i])); setSure(!R.unsure.length); calc();
+  return play ? readReceipt() : undefined;
+}
+let toastTimer;
+function toast(text) { $(".toast span").textContent = text; $(".toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $(".toast").classList.remove("on"), 2000); }
+async function save() {
+  fuel(false); if (p) settle(0);
+  const eco = $("[data-calc]").textContent;
+  $("[data-odo]").textContent = fmt(val("odometerKm")); if (eco !== "--") $("[data-eco]").textContent = eco;
+  await wait(calm ? 0 : 260); toast("給油を保存しました");
+  const from = shownRange, to = $(".full").getAttribute("aria-checked") === "true" ? D.car.rangeFullKm : Math.min(D.car.rangeFullKm, from + val("liters") * D.car.averageEconomy);
+  await tween(1300, v => setRange(mix(from, to, v)));
+}
+const leave = () => { if (history.state && history.state.at) history.back(); else { fuel(false); settle(0); } };
+const push = at => history.pushState({ at }, "");
+addEventListener("popstate", e => { const at = e.state && e.state.at; fuel(at === "fuel"); settle(at === "sheet" ? 1 : 0); });
+const openSheet = name => { showTab(name); if (p < .5) push("sheet"); return settle(1); };
+const act = {
+  fuel: () => { push("fuel"); return fuel(true, true); }, care: () => location.href = `maintenance.html?theme=${theme}&part=tire`, maintenance: () => location.href = `maintenance.html?theme=${theme}`, open: () => openSheet("trips"), close: leave, back: leave,
+  sure: () => val("odometerKm") > R.lastOdometerKm ? setSure(true) : $("#odometerKm").focus(), full: () => { const b = $(".full"); b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); calc(); }
+};
+app.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.do) act[b.dataset.do](); else if (b.dataset.tab) showTab(b.dataset.tab); else if (b.dataset.i) pickTrip(+b.dataset.i, true);
+});
+$(".form").addEventListener("submit", e => { e.preventDefault(); if (!(val("odometerKm") > R.lastOdometerKm)) return $("#odometerKm").focus(); history.replaceState(null, ""); save(); });
+$(".form").addEventListener("input", e => { if (e.target.id === "odometerKm") { const ok = val("odometerKm") > R.lastOdometerKm; setSure(ok); if (!ok) $(".say").children[1].innerHTML = `前回は ${fmt(R.lastOdometerKm)} km です<br>それより大きい値を入れてください`; } calc(); });
+const grab = $(".grab"); let d = null, moved = false;
+grab.addEventListener("pointerdown", e => { cancelAnimationFrame(anim); grab.setPointerCapture(e.pointerId); d = { y: e.clientY, p, ly: e.clientY, lt: e.timeStamp, v: 0 }; moved = false; });
+grab.addEventListener("pointermove", e => {
+  if (!d || !moved && Math.abs(e.clientY - d.y) < 6) return;
+  moved = true;
+  const dt = Math.max(1, e.timeStamp - d.lt); d.v = mix(d.v, (d.ly - e.clientY) / (peek - open) / dt * 1000, .5); d.ly = e.clientY; d.lt = e.timeStamp;
+  p = clamp(d.p + (d.y - e.clientY) / (peek - open)); paint();
+});
+const drop = () => {
+  if (!d) return; const was = d.p > .5 ? 1 : 0;
+  if (moved) {
+    const to = Math.abs(d.v) > .6 ? (d.v > 0 ? 1 : 0) : Math.round(p);
+    if (to !== was) { if (to) push("sheet"); else if (history.state) history.replaceState(null, ""); }
+    settle(to, clamp(d.v, -6, 6));
+  } else if (p > 0 && p < 1) settle(was);
+  d = null;
+};
+grab.addEventListener("pointerup", drop); grab.addEventListener("pointercancel", drop);
+grab.addEventListener("click", () => { if (moved) { moved = false; return; } if (p < .5) openSheet(tab); else leave(); });
+addEventListener("keydown", e => { if (e.key === "Escape") leave(); });
+
+showTab("trips"); pickTrip(0); setRange(D.car.rangeKm);
+const first = q.get("screen") || "home";
+if (first === "sheet") { p = 1; $(".grab").setAttribute("aria-expanded", true); }
+if (first === "fuel") { $(".fuel").style.transition = "none"; fuel(true, false); requestAnimationFrame(() => requestAnimationFrame(() => $(".fuel").style.transition = "")); }
+paint(); document.fonts.ready.then(paint);
+
+window.demo = async () => {
+  const f = $(".finger"), at = el => { const r = el.getBoundingClientRect(), b = app.getBoundingClientRect(); return [r.left + r.width / 2 - b.left, r.top + r.height / 2 - b.top]; };
+  const tap = async el => { const [x, y] = at(el), m = (s, opacity, offset) => ({ transform: `translate(${x}px,${y}px) scale(${s})`, opacity, offset }); await f.animate([m(1.5, 0, 0), m(1, 1, .55), m(.85, 1, .75), m(1.2, 0, 1)], { duration: 380 }).finished; };
+  const drag = async (to, ms) => {
+    const from = p, x = W / 2 + 60, t0 = performance.now();
+    f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: "forwards" });
+    await new Promise(done => { const s = n => { const t = clamp((n - t0) / ms); p = mix(from, to, t * t * (3 - 2 * t)); f.style.transform = `translate(${x}px,${mix(peek, open, p) + 16}px)`; paint(); t < 1 ? requestAnimationFrame(s) : done(); }; requestAnimationFrame(s); });
+    f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" });
+  };
+  await drag(.72, 850); await settle(1, .8, 70); await wait(260);
+  await drag(.3, 450); await settle(0, -.8, 90);
+  await tap($("[data-do=fuel]")); await fuel(true, true); await wait(120);
+  await tap($("[data-do=sure]")); setSure(true); await wait(80);
+  await tap($(".save")); await save(); await wait(200);
+};
+</script>
+</body>
+</html>
