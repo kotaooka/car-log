@@ -68,6 +68,7 @@ import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.Fmt
 import io.github.kotaooka.carlog.ui.components.Ask
 import io.github.kotaooka.carlog.ui.components.DateLine
+import io.github.kotaooka.carlog.ui.components.Group
 import io.github.kotaooka.carlog.ui.components.InputLine
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
 import io.github.kotaooka.carlog.ui.components.RoundButton
@@ -213,46 +214,50 @@ fun FuelEditScreen(
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 scan?.let { Receipt(it, Modifier.padding(bottom = 10.dp).onGloballyPositioned { at -> places[Cell.PHOTO] = at.boundsInRoot() }) }
-                DateLine("日付", date, data.today, doubt(Cell.DATE, date), field = Modifier.cell(Cell.DATE)) {
-                    epochDay = it.toEpochDay()
-                    doubts = doubts - Cell.DATE
+                Group {
+                    DateLine("日付", date, data.today, doubt(Cell.DATE, date), field = Modifier.cell(Cell.DATE)) {
+                        epochDay = it.toEpochDay()
+                        doubts = doubts - Cell.DATE
+                    }
+                    InputLine(
+                        "給油量", liters, { liters = decimals(it); doubts = doubts - Cell.LITERS }, "L", field = Modifier.cell(Cell.LITERS), keyboard = KeyboardType.Decimal,
+                        warning = doubt(Cell.LITERS, cl), error = if (tried && cl == null) "数字で入れてください（例：34.6）" else null,
+                    )
+                    InputLine(
+                        "単価", unit, { unit = decimals(it); doubts = doubts - Cell.UNIT }, "円/L", field = Modifier.cell(Cell.UNIT), keyboard = KeyboardType.Decimal,
+                        placeholder = if (cl != null && typedYen != null) FuelMath.deciYen(cl, typedYen)?.let { Input.deciYenText(it) } ?: "" else "",
+                        warning = doubt(Cell.UNIT, deci),
+                    )
+                    InputLine(
+                        "金額", price, { price = digits(it); doubts = doubts - Cell.TOTAL }, "円", field = Modifier.cell(Cell.TOTAL),
+                        placeholder = if (typedYen == null && yen != null) Fmt.km(yen) else "",
+                        warning = doubt(Cell.TOTAL, yen) ?: if (doubts.isEmpty() && cl != null && deci != null && typedYen != null && scan?.result?.totalYen?.sure != true && !FuelMath.matches(cl, deci, typedYen)) {
+                            "給油量 × 単価は ${Fmt.km(FuelMath.totalYen(cl, deci))} 円です。値引きがあれば、このままで構いません"
+                        } else null,
+                        error = if (tried && yen == null) "数字で入れてください（例：5,640）" else null,
+                    )
                 }
-                InputLine(
-                    "給油量", liters, { liters = decimals(it); doubts = doubts - Cell.LITERS }, "L", field = Modifier.cell(Cell.LITERS), keyboard = KeyboardType.Decimal,
-                    warning = doubt(Cell.LITERS, cl), error = if (tried && cl == null) "数字で入れてください（例：34.6）" else null,
-                )
-                InputLine(
-                    "単価", unit, { unit = decimals(it); doubts = doubts - Cell.UNIT }, "円/L", field = Modifier.cell(Cell.UNIT), keyboard = KeyboardType.Decimal,
-                    placeholder = if (cl != null && typedYen != null) FuelMath.deciYen(cl, typedYen)?.let { Input.deciYenText(it) } ?: "" else "",
-                    warning = doubt(Cell.UNIT, deci),
-                )
-                InputLine(
-                    "金額", price, { price = digits(it); doubts = doubts - Cell.TOTAL }, "円", field = Modifier.cell(Cell.TOTAL),
-                    placeholder = if (typedYen == null && yen != null) Fmt.km(yen) else "",
-                    warning = doubt(Cell.TOTAL, yen) ?: if (doubts.isEmpty() && cl != null && deci != null && typedYen != null && scan?.result?.totalYen?.sure != true && !FuelMath.matches(cl, deci, typedYen)) {
-                        "給油量 × 単価は ${Fmt.km(FuelMath.totalYen(cl, deci))} 円です。値引きがあれば、このままで構いません"
-                    } else null,
-                    error = if (tried && yen == null) "数字で入れてください（例：5,640）" else null,
-                )
-                InputLine(
-                    "総走行距離", odo, { odo = digits(it); odoTouched = true; doubts = doubts - Cell.ODOMETER }, "km",
-                    hint = when {
-                        km != null && previous != null && !below -> "前回から ${Fmt.km(km - previous)} km" + if (!odoTouched && original == null && estimate?.estimated == true) "（推定の値）" else ""
-                        previous != null -> "前回は ${Fmt.km(previous)} km です"
-                        else -> "メーターの値を入れてください"
-                    },
-                    warning = when {
-                        below -> "前回の ${Fmt.km(previous!!)} km より小さい値です。合っているか確かめてください"
-                        Cell.ODOMETER in doubts -> "自信がありません。メーターと見比べてください"
-                        behind -> "推定の ${Fmt.km(estimate!!.km)} km より小さい値です。合っているか確かめてください"
-                        else -> null
-                    },
-                    error = if (tried && km == null) "数字で入れてください（例：48,746）" else null,
-                    action = { RoundButton("メーターを撮る", { shooting = ScanTarget.METER }) { Glyph(R.drawable.ic_gauge) } },
-                )
-                SwitchLine("満タンにした", if (full) "前回の満タンからの燃費を出します" else "燃費は、次の満タンでまとめて出します", full) { full = it }
-                InputLine("メモ", memo, { memo = it }, "", keyboard = KeyboardType.Text, numeric = false, placeholder = "スタンドの名前など")
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp).semantics(mergeDescendants = true) { }) {
+                Group(Modifier.padding(top = 14.dp)) {
+                    InputLine(
+                        "総走行距離", odo, { odo = digits(it); odoTouched = true; doubts = doubts - Cell.ODOMETER }, "km",
+                        hint = when {
+                            km != null && previous != null && !below -> "前回から ${Fmt.km(km - previous)} km" + if (!odoTouched && original == null && estimate?.estimated == true) "（推定の値）" else ""
+                            previous != null -> "前回は ${Fmt.km(previous)} km です"
+                            else -> "メーターの値を入れてください"
+                        },
+                        warning = when {
+                            below -> "前回の ${Fmt.km(previous!!)} km より小さい値です。合っているか確かめてください"
+                            Cell.ODOMETER in doubts -> "自信がありません。メーターと見比べてください"
+                            behind -> "推定の ${Fmt.km(estimate!!.km)} km より小さい値です。合っているか確かめてください"
+                            else -> null
+                        },
+                        error = if (tried && km == null) "数字で入れてください（例：48,746）" else null,
+                        action = { RoundButton("メーターを撮る", { shooting = ScanTarget.METER }) { Glyph(R.drawable.ic_gauge) } },
+                    )
+                    SwitchLine("満タンにした", if (full) "前回の満タンからの燃費を出します" else "燃費は、次の満タンでまとめて出します", full) { full = it }
+                    InputLine("メモ", memo, { memo = it }, "", keyboard = KeyboardType.Text, numeric = false, placeholder = "スタンドの名前など")
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp).semantics(mergeDescendants = true) { }) {
                     Text("この給油の燃費", Modifier.weight(1f).alignByBaseline(), style = textStyle(15), color = c.ink)
                     Text(economy?.let { Fmt.one(it) } ?: "--", Modifier.alignByBaseline(), style = numStyle(30), color = c.ink)
                     Text("km/L", Modifier.alignByBaseline().padding(start = 5.dp), style = numStyle(14), color = c.sub)
@@ -315,7 +320,7 @@ private fun Receipt(scan: Scan, modifier: Modifier) {
     LaunchedEffect(scan) { light.animateTo(1f, tween(760, 120, CubicBezierEasing(0.4f, 0f, 0.4f, 1f))) }
     val count = scan.reads().size
     Canvas(
-        modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF667173)).border(1.dp, c.edge, RoundedCornerShape(22.dp))
+        modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF5C6876)).border(1.dp, c.edge, RoundedCornerShape(22.dp))
             .semantics { contentDescription = "撮ったレシート。$count か所を読み取りました" },
     ) {
         val crop = scan.crop(size)
@@ -330,7 +335,7 @@ private fun Receipt(scan: Scan, modifier: Modifier) {
             val box = onPhoto(line, crop, Rect(Offset.Zero, size)).inflate(3.dp.toPx())
             val shown = ((y - box.top) / box.height).coerceIn(0f, 1f)
             val round = CornerRadius(4.dp.toPx())
-            if (sure) drawRoundRect(Color(0xFFA8481F), box.topLeft, Size(box.width * shown, box.height), round, alpha = 0.24f)
+            if (sure) drawRoundRect(Color(0xFF1B57CC), box.topLeft, Size(box.width * shown, box.height), round, alpha = 0.24f)
             else drawRoundRect(Color(0xFFB85C00), box.topLeft, Size(box.width * shown, box.height), round, style = Stroke(2.dp.toPx()))
         }
         if (light.value < 1f) {

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +32,7 @@ import io.github.kotaooka.carlog.ui.components.Ask
 import io.github.kotaooka.carlog.ui.components.DateLine
 import io.github.kotaooka.carlog.ui.components.FormPage
 import io.github.kotaooka.carlog.ui.components.Heading
+import io.github.kotaooka.carlog.ui.components.Group
 import io.github.kotaooka.carlog.ui.components.InputLine
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
 import io.github.kotaooka.carlog.ui.components.RoundButton
@@ -129,30 +129,31 @@ fun MaintenanceEditScreen(
                 )
             }
         }
-        HorizontalDivider(color = c.track)
-        DateLine("日付", date, data.today, null) { epochDay = it.toEpochDay() }
-        InputLine(
-            "総走行距離", odo,
-            {
-                odo = it.filter { ch -> ch.isDigit() || ch == ',' }
-                odoTouched = true
-                unsure = false
-            },
-            "km",
-            hint = previous?.let { "前回の記録は ${Fmt.km(it)} km です" } ?: "メーターの値を入れてください",
-            warning = when {
-                below -> "前回の ${Fmt.km(previous!!)} km より小さい値です。合っているか確かめてください"
-                unsure -> "自信がありません。メーターと見比べてください"
-                else -> null
-            },
-            error = if (tried && km == null) "数字で入れてください（例：48,746）" else null,
-            action = { RoundButton("メーターを撮る", { shooting = true }) { Glyph(R.drawable.ic_gauge) } },
-        )
-        InputLine(
-            "費用", cost, { cost = it.filter { ch -> ch.isDigit() || ch == ',' } }, "円", placeholder = "0",
-            error = if (yen == null) "数字で入れてください（例：12,800）" else null,
-        )
-        InputLine("メモ", memo, { memo = it }, "", keyboard = KeyboardType.Text, numeric = false, placeholder = "お店や部品の品番など")
+        Group {
+            DateLine("日付", date, data.today, null) { epochDay = it.toEpochDay() }
+            InputLine(
+                "総走行距離", odo,
+                {
+                    odo = it.filter { ch -> ch.isDigit() || ch == ',' }
+                    odoTouched = true
+                    unsure = false
+                },
+                "km",
+                hint = previous?.let { "前回の記録は ${Fmt.km(it)} km です" } ?: "メーターの値を入れてください",
+                warning = when {
+                    below -> "前回の ${Fmt.km(previous!!)} km より小さい値です。合っているか確かめてください"
+                    unsure -> "自信がありません。メーターと見比べてください"
+                    else -> null
+                },
+                error = if (tried && km == null) "数字で入れてください（例：48,746）" else null,
+                action = { RoundButton("メーターを撮る", { shooting = true }) { Glyph(R.drawable.ic_gauge) } },
+            )
+            InputLine(
+                "費用", cost, { cost = it.filter { ch -> ch.isDigit() || ch == ',' } }, "円", placeholder = "0",
+                error = if (yen == null) "数字で入れてください（例：12,800）" else null,
+            )
+            InputLine("メモ", memo, { memo = it }, "", keyboard = KeyboardType.Text, numeric = false, placeholder = "お店や部品の品番など")
+        }
     }
     if (leaving) Ask("入力した内容を捨てますか", "この整備は、まだ保存していません。", "捨てる", "入力に戻る", { leaving = false }, onClose)
     if (confirmDelete && original != null) {

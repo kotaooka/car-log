@@ -43,11 +43,13 @@ import io.github.kotaooka.carlog.drive.CarLink
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.components.Ask
 import io.github.kotaooka.carlog.ui.components.FormPage
+import io.github.kotaooka.carlog.ui.components.Group
 import io.github.kotaooka.carlog.ui.components.Heading
 import io.github.kotaooka.carlog.ui.components.InputLine
 import io.github.kotaooka.carlog.ui.components.LinkLine
 import io.github.kotaooka.carlog.ui.components.SwitchLine
 import io.github.kotaooka.carlog.ui.theme.CarTheme
+import io.github.kotaooka.carlog.ui.theme.LocalCarPaint
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -77,6 +79,7 @@ class SettingsActions(
     val confirmImport: () -> Unit,
     val cancelImport: () -> Unit,
     val licenses: () -> Unit,
+    val paint: () -> Unit,
     val tell: (String) -> Unit,
     val back: () -> Unit,
 )
@@ -104,44 +107,53 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
 
     FormPage("設定", actions.back, close = false) {
         Heading("車", Modifier)
-        InputLine(
-            "車の名前", name,
-            {
-                name = it.take(30)
-                actions.carName(name.trim())
-            },
-            "", keyboard = KeyboardType.Text, numeric = false, placeholder = "例：マイカー",
-        )
-        InputLine(
-            "タンクの容量", tank,
-            {
-                tank = it.filter(Char::isDigit)
-                actions.tank(Input.wholeNumber(tank, 200)?.takeIf { v -> v > 0 })
-            },
-            "L", hint = "走れる距離の推定に使います", error = if (tankBad) "1 から 200 までの数字で入れてください" else null,
-        )
-        LinkLine(R.drawable.ic_car_bt, "走行の自動記録", if (car == null) "車の Bluetooth を選んでください" else "${car}とつながると記録します", onClick = actions.car)
-        LinkLine(R.drawable.ic_wrench, "整備の項目と間隔", "${data.items.size} 項目", onClick = actions.items)
-        LinkLine(R.drawable.ic_bell, "整備の時期の通知", if (notified) "出しています。種類ごとの切り替えは端末の設定で行います" else "端末の設定で切れています") {
-            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        Group {
+            LinkLine(R.drawable.ic_paint, "車の色", LocalCarPaint.current.label, onClick = actions.paint)
+            InputLine(
+                "車の名前", name,
+                {
+                    name = it.take(30)
+                    actions.carName(name.trim())
+                },
+                "", keyboard = KeyboardType.Text, numeric = false, placeholder = "例：マイカー",
+            )
+            InputLine(
+                "タンクの容量", tank,
+                {
+                    tank = it.filter(Char::isDigit)
+                    actions.tank(Input.wholeNumber(tank, 200)?.takeIf { v -> v > 0 })
+                },
+                "L", hint = "走れる距離の計算に使用", error = if (tankBad) "1 から 200 までの数字で入れてください" else null,
+            )
+            LinkLine(R.drawable.ic_car_bt, "走行の自動記録", if (car == null) "車の Bluetooth を選んでください" else "${car}とつながると記録します", onClick = actions.car)
+            LinkLine(R.drawable.ic_wrench, "整備の項目と間隔", "${data.items.size} 項目", onClick = actions.items)
+            LinkLine(R.drawable.ic_bell, "整備の時期の通知", if (notified) "出しています。種類ごとの切り替えは端末の設定で行います" else "端末の設定で切れています") {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }
         }
 
         Heading("地図と地名")
-        SwitchLine("地図を出す", MAP_NOTE, data.mapOn, onChange = actions.map)
-        SwitchLine("地名を自動で出す", PLACE_NOTE, data.placesOn, onChange = actions.places)
+        Group {
+            SwitchLine("地図を出す", MAP_NOTE, data.mapOn, onChange = actions.map)
+            SwitchLine("地名を自動で出す", PLACE_NOTE, data.placesOn, onChange = actions.places)
+        }
 
         Heading("データ")
-        LinkLine(R.drawable.ic_export, "書き出す", "機種変更や控えのためのファイル（.json）を作ります") { exporting = true }
-        LinkLine(R.drawable.ic_import, "読み込む", "書き出したファイルの中身に置き換えます") {
-            importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        Group {
+            LinkLine(R.drawable.ic_export, "書き出す", "機種変更や控えのためのファイル（.json）を作ります") { exporting = true }
+            LinkLine(R.drawable.ic_import, "読み込む", "書き出したファイルの中身に置き換えます") {
+                importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            }
+            LinkLine(R.drawable.ic_trash, "走行の記録をまとめて消す", "走行 ${data.summaries.size} 件。給油と整備は残ります") { if (data.summaries.isEmpty() && data.trips.isEmpty()) actions.tell("走行の記録はありません") else clearing = true }
         }
-        LinkLine(R.drawable.ic_trash, "走行の記録をまとめて消す", "走行 ${data.summaries.size} 件。給油と整備は残ります") { if (data.summaries.isEmpty() && data.trips.isEmpty()) actions.tell("走行の記録はありません") else clearing = true }
 
         Heading("このアプリについて")
-        LinkLine(R.drawable.ic_open, "car-log v${BuildConfig.VERSION_NAME}", "ソースコードと最新版（GitHub）", go = R.drawable.ic_open) {
-            if (!openLink(context, REPO_URL)) actions.tell("ブラウザがありません。${REPO_URL.removePrefix("https://")} を開いてください")
+        Group {
+            LinkLine(R.drawable.ic_open, "car-log v${BuildConfig.VERSION_NAME}", "ソースコードと最新版（GitHub）", go = R.drawable.ic_open) {
+                if (!openLink(context, REPO_URL)) actions.tell("ブラウザがありません。${REPO_URL.removePrefix("https://")} を開いてください")
+            }
+            LinkLine(R.drawable.ic_book, "ライセンス", "アプリ・書体・地図・車の 3D モデル", onClick = actions.licenses)
         }
-        LinkLine(R.drawable.ic_book, "ライセンス", "アプリ・書体・地図・車の 3D モデル", onClick = actions.licenses)
         Text(
             "給油・整備・通った道の内容は外へ送りません。外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）だけです。" +
                 "端末の Google バックアップが有効なら、通った道と場所を除く記録がバックアップに入ります。",

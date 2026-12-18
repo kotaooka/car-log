@@ -16,6 +16,7 @@ import io.github.kotaooka.carlog.domain.receipt.OdometerParser
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.Fmt
 import io.github.kotaooka.carlog.ui.components.FormPage
+import io.github.kotaooka.carlog.ui.components.Group
 import io.github.kotaooka.carlog.ui.components.InputLine
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
 import io.github.kotaooka.carlog.ui.components.SecondaryButton
@@ -58,21 +59,23 @@ fun MeterScreen(data: AppData, onSave: (Int) -> Unit, onClose: () -> Unit) {
             "車のメーターに出ている総走行距離（ODO）を入れます。走行を記録すると、この値に走った距離を足していきます。",
             style = textStyle(14, line = 1.65f), color = c.sub, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )
-        InputLine(
-            "総走行距離", text,
-            {
-                text = it.filter { ch -> ch.isDigit() || ch == ',' }
-                unsure = false
-            },
-            "km",
-            hint = if (now?.estimated == true) "今は推定の値です" else null,
-            warning = when {
-                unsure -> "自信がありません。メーターと見比べてください"
-                km != null && now != null && km < now.km -> "${if (now.estimated) "推定" else "前回"}の ${Fmt.km(now.km)} km より小さい値です。合っているか確かめてください"
-                else -> null
-            },
-            error = if (tried && km == null) "数字で入れてください（例：48,746）" else null,
-        )
+        Group(Modifier.padding(top = 10.dp)) {
+            InputLine(
+                "総走行距離", text,
+                {
+                    text = it.filter { ch -> ch.isDigit() || ch == ',' }
+                    unsure = false
+                },
+                "km",
+                hint = if (now?.estimated == true) "今は推定の値です" else null,
+                warning = when {
+                    unsure -> "自信がありません。メーターと見比べてください"
+                    km != null && now != null && km < now.km -> "${if (now.estimated) "推定" else "前回"}の ${Fmt.km(now.km)} km より小さい値です。合っているか確かめてください"
+                    else -> null
+                },
+                error = if (tried && km == null) "数字で入れてください（例：48,746）" else null,
+            )
+        }
         SecondaryButton("メーターを撮って入れる", { shooting = true }, Modifier.fillMaxWidth().padding(top = 18.dp), icon = R.drawable.ic_gauge)
     }
 }

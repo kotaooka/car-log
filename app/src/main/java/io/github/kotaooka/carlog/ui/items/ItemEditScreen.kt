@@ -16,6 +16,7 @@ import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.Fmt
 import io.github.kotaooka.carlog.ui.components.Ask
 import io.github.kotaooka.carlog.ui.components.FormPage
+import io.github.kotaooka.carlog.ui.components.Group
 import io.github.kotaooka.carlog.ui.components.Heading
 import io.github.kotaooka.carlog.ui.components.InputLine
 import io.github.kotaooka.carlog.ui.components.OptionalDateLine
@@ -95,19 +96,27 @@ fun ItemEditScreen(
             )
         },
     ) {
-        InputLine(
-            "項目の名前", name, { name = it }, "", keyboard = KeyboardType.Text, numeric = false, placeholder = "例：ブレーキパッド",
-            error = if (twin) "同じ名前の項目があります" else if (tried && name.isBlank()) "名前を入れてください（例：洗車）" else null,
-        )
+        Group {
+            InputLine(
+                "項目の名前", name, { name = it }, "", keyboard = KeyboardType.Text, numeric = false, placeholder = "例：ブレーキパッド",
+                error = if (twin) "同じ名前の項目があります" else if (tried && name.isBlank()) "名前を入れてください（例：洗車）" else null,
+            )
+        }
         Heading("交換・点検の間隔", note = "片方だけでも構いません。両方入れると、早く来る方を次回にします")
-        InputLine("距離", km, { km = digits(it) }, "km ごと", error = if (kmBad) "1 以上の数字で入れてください" else null)
-        InputLine("期間", months, { months = it.filter(Char::isDigit) }, "か月ごと", error = if (monthsBad) "1 から 240 までの数字で入れてください" else null)
+        Group {
+            InputLine("距離", km, { km = digits(it) }, "km ごと", error = if (kmBad) "1 以上の数字で入れてください" else null)
+            InputLine("期間", months, { months = it.filter(Char::isDigit) }, "か月ごと", error = if (monthsBad) "1 から 240 までの数字で入れてください" else null)
+        }
         Heading("前回の実施", note = "整備の記録が無いときに使います。記録の方が新しければ、記録を使います")
-        OptionalDateLine("前回の日付", baseDay?.let(LocalDate::ofEpochDay), data.today) { baseDay = it?.toEpochDay() }
-        InputLine("前回の総走行距離", baseKm, { baseKm = digits(it) }, "km", error = if (baseKmBad) "数字で入れてください" else null)
+        Group {
+            OptionalDateLine("前回の日付", baseDay?.let(LocalDate::ofEpochDay), data.today) { baseDay = it?.toEpochDay() }
+            InputLine("前回の総走行距離", baseKm, { baseKm = digits(it) }, "km", error = if (baseKmBad) "数字で入れてください" else null)
+        }
         Heading("次回を直接入れる", note = "車検の満了日や、車の画面に出た次回の時期を入れます。この項目の整備を次に記録すると、間隔の計算に戻ります")
-        OptionalDateLine("次回の日付", overrideDay?.let(LocalDate::ofEpochDay), data.today) { overrideDay = it?.toEpochDay() }
-        InputLine("次回の総走行距離", overrideKm, { overrideKm = digits(it) }, "km", error = if (overrideKmBad) "数字で入れてください" else null)
+        Group {
+            OptionalDateLine("次回の日付", overrideDay?.let(LocalDate::ofEpochDay), data.today) { overrideDay = it?.toEpochDay() }
+            InputLine("次回の総走行距離", overrideKm, { overrideKm = digits(it) }, "km", error = if (overrideKmBad) "数字で入れてください" else null)
+        }
     }
     if (leaving) Ask("変更を捨てますか", "この項目の変更は、まだ保存していません。", "捨てる", "入力に戻る", { leaving = false }, onClose)
     if (confirmDelete && original != null) {

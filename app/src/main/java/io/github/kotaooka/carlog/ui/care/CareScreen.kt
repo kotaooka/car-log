@@ -90,6 +90,8 @@ import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.Fmt
 import io.github.kotaooka.carlog.ui.StopEasing
+import io.github.kotaooka.carlog.ui.car.CAR_TOP
+import io.github.kotaooka.carlog.ui.car.CarShots
 import io.github.kotaooka.carlog.ui.car.ENGINE_OPEN
 import io.github.kotaooka.carlog.ui.car.rememberFrames
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
@@ -129,12 +131,11 @@ private val GEO = mapOf(
     CarPart.WIPER to Geo(Offset(4f, -50f), 1.8f, false, Offset(62f, -56f), -80f),
     CarPart.TIRE to Geo(Offset(72f, 140f), 2.2f, false, Offset(99f, 144f), 144f),
 )
-private val TOP = intArrayOf(R.drawable.car_top)
 private val STILLS = mapOf(
-    CarPart.BATTERY to intArrayOf(R.drawable.part_battery),
-    CarPart.TIRE to intArrayOf(R.drawable.part_tire),
-    CarPart.WIPER to intArrayOf(R.drawable.part_wiper),
-    CarPart.CABIN to intArrayOf(R.drawable.part_cabin),
+    CarPart.BATTERY to CarShots(intArrayOf(R.drawable.part_battery), intArrayOf(R.drawable.glow_part_battery)),
+    CarPart.TIRE to CarShots(intArrayOf(R.drawable.part_tire), intArrayOf(R.drawable.glow_part_tire)),
+    CarPart.WIPER to CarShots(intArrayOf(R.drawable.part_wiper), intArrayOf(R.drawable.glow_part_wiper)),
+    CarPart.CABIN to CarShots(intArrayOf(R.drawable.part_cabin), intArrayOf(R.drawable.glow_part_cabin)),
 )
 private const val SWEEP = 269.3f
 private const val HALF_SWEEP = 2.35f
@@ -167,7 +168,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
     val arc = remember { Animatable(0f) }
     val hood = remember { Animatable(0f) }
 
-    val topImage = rememberFrames(TOP)
+    val topImage = rememberFrames(CAR_TOP)
     val engine = rememberFrames(ENGINE_OPEN)
     val still = STILLS[part]?.let { rememberFrames(it) }
 

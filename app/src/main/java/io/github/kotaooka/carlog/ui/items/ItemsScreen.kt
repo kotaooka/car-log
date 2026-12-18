@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,6 +19,7 @@ import io.github.kotaooka.carlog.domain.CarPart
 import io.github.kotaooka.carlog.domain.Due
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.Fmt
+import io.github.kotaooka.carlog.ui.components.Group
 import io.github.kotaooka.carlog.ui.components.LinkLine
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
 import io.github.kotaooka.carlog.ui.components.SecondaryButton
@@ -45,8 +45,12 @@ fun ItemsScreen(data: AppData, onOpen: (Long) -> Unit, onAdd: () -> Unit, onRevi
                     }
                 }
             }
-            items(list, key = { it.item.id }) { due ->
-                LinkLine(if (CarPart.of(due.item.name) != null) R.drawable.ic_wrench else R.drawable.ic_info, due.item.name, detail(due)) { onOpen(due.item.id) }
+            item(key = "list") {
+                Group {
+                    list.forEach { due ->
+                        LinkLine(if (CarPart.of(due.item.name) != null) R.drawable.ic_wrench else R.drawable.ic_info, due.item.name, detail(due)) { onOpen(due.item.id) }
+                    }
+                }
             }
         }
         PrimaryButton("項目を足す", onAdd, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))

@@ -72,7 +72,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         enabled = enabled,
         modifier = modifier.heightIn(min = 56.dp),
         shape = RoundedCornerShape(28.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent, disabledContainerColor = c.track, disabledContentColor = c.sub),
+        colors = ButtonDefaults.buttonColors(containerColor = c.fill, contentColor = c.onFill, disabledContainerColor = c.track, disabledContentColor = c.sub),
     ) { Text(text, style = textStyle(16, FontWeight.Bold), maxLines = 1, autoSize = TextAutoSize.StepBased(9.sp, 16.sp, 0.5.sp)) }
 }
 

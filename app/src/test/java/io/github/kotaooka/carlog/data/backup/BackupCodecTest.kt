@@ -89,6 +89,7 @@ class BackupCodecTest {
     )
     private val second = snapshot.copy(
         tankLiters = 43,
+        carPaint = "green",
         trips = listOf(TripSummary(1_000, 61_000, 889.6)),
         readings = listOf(OdometerReading(500, 47_000)),
     )

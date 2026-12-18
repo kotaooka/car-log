@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.kotaooka.carlog.notify.DueNotifications
 import io.github.kotaooka.carlog.ui.AppNav
@@ -19,7 +21,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            CarLogTheme {
+            val paint by vm.paint.collectAsStateWithLifecycle()
+            CarLogTheme(paint) {
                 AppNav(vm)
             }
         }

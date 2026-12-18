@@ -26,7 +26,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +52,7 @@ import io.github.kotaooka.carlog.CarLogApp
 import io.github.kotaooka.carlog.R
 import io.github.kotaooka.carlog.drive.CarLink
 import io.github.kotaooka.carlog.ui.components.FormPage
+import io.github.kotaooka.carlog.ui.components.Group
 import io.github.kotaooka.carlog.ui.components.Heading
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
 import io.github.kotaooka.carlog.ui.components.SecondaryButton
@@ -133,15 +133,17 @@ fun CarLinkScreen(onBack: () -> Unit) {
             style = textStyle(14, line = 1.65f), color = c.sub, modifier = Modifier.padding(horizontal = 4.dp),
         )
         Heading("1. 許可する")
-        states.forEach { (need, ok) ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(30.dp).clip(CircleShape).background(if (ok) c.ink else c.bg).border(1.5.dp, if (ok) c.ink else c.lead, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { if (ok) Glyph(R.drawable.ic_ok, 18.dp, c.bg) }
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(need.title + if (ok) "（許可済み）" else "", style = textStyle(15, if (need == next) FontWeight.Bold else FontWeight.Medium), color = c.ink)
-                    Text(need.reason, style = textStyle(13), color = c.sub)
+        Group {
+            states.forEach { (need, ok) ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape).background(if (ok) c.ink else c.surface).border(1.5.dp, if (ok) c.ink else c.lead, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (ok) Glyph(R.drawable.ic_ok, 18.dp, c.bg) }
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(need.title + if (ok) "（許可済み）" else "", style = textStyle(15, if (need == next) FontWeight.Bold else FontWeight.Medium), color = c.ink)
+                        Text(need.reason, style = textStyle(13), color = c.sub)
+                    }
                 }
             }
         }
@@ -152,7 +154,6 @@ fun CarLinkScreen(onBack: () -> Unit) {
                 SecondaryButton("端末の設定を開く", { openAppSettings(context) }, Modifier.fillMaxWidth())
             }
         }
-        HorizontalDivider(color = c.track, modifier = Modifier.padding(top = 18.dp))
         Heading("2. 車を選ぶ", note = "端末とペアリングしてある機器から選びます")
         when {
             !nearby -> Text("「付近のデバイス」を許可すると、ここに機器が出ます", style = textStyle(14), color = c.sub, modifier = Modifier.padding(4.dp))
@@ -195,7 +196,6 @@ fun CarLinkScreen(onBack: () -> Unit) {
         message?.let {
             Text(it, style = textStyle(14, FontWeight.Bold), color = c.ink, modifier = Modifier.padding(start = 4.dp, top = 14.dp).semantics { liveRegion = LiveRegionMode.Polite })
         }
-        HorizontalDivider(color = c.track, modifier = Modifier.padding(top = 22.dp))
         Heading("うまく記録されないとき", note = "つながった時刻や止められた理由を、この端末の中に残しています。位置は含みません")
         SecondaryButton("出来事の記録をコピーする", {
             val text = events.reversed().joinToString("\n") { "${time(it.timeMs)} ${it.text}" }

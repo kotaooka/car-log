@@ -36,6 +36,7 @@ private data class BackupFile(
     val fuel: List<FuelDto> = emptyList(),
     val maintenanceRecords: List<RecordDto> = emptyList(),
     val tankLiters: Int? = null,
+    val carPaint: String? = null,
     val trips: List<TripDto>? = null,
     val odometerReadings: List<ReadingDto> = emptyList(),
     val drive: DriveDto? = null,
@@ -140,6 +141,7 @@ object BackupCodec {
             fuel = s.fuel.map { FuelDto(it.id, it.date.toString(), it.odometerKm, it.centiliters / 100.0, it.priceYen, it.fullTank, it.memo) },
             maintenanceRecords = s.records.map { RecordDto(it.id, it.date.toString(), it.odometerKm, it.costYen, it.memo, it.itemIds) },
             tankLiters = s.tankLiters,
+            carPaint = s.carPaint,
             trips = s.trips?.map { TripDto(it.startedAtMs, it.endedAtMs, it.meters) },
             odometerReadings = s.readings.map { ReadingDto(it.atMs, it.km) },
             drive = s.drive?.let { d ->
@@ -183,6 +185,7 @@ object BackupCodec {
                         MaintenanceRecord(it.id, LocalDate.parse(it.date), it.odometerKm, it.costYen, it.memo, it.itemIds.filter { id -> id in itemIds })
                     },
                     tankLiters = f.tankLiters?.takeIf { it > 0 },
+                    carPaint = f.carPaint,
                     trips = f.trips?.map { TripSummary(it.startedAtMs, it.endedAtMs, it.meters) },
                     readings = f.odometerReadings.map { OdometerReading(it.atMs, it.km) },
                     drive = f.drive?.let { d ->

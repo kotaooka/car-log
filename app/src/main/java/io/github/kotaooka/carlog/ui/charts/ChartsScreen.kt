@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -107,7 +110,7 @@ fun ChartsScreen(data: AppData, onBack: () -> Unit) {
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     val c = CarTheme.colors
-    Column(Modifier.padding(top = 26.dp, start = 4.dp, end = 4.dp)) {
+    Column(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
         Text(title, style = textStyle(16, FontWeight.Bold), color = c.ink, modifier = Modifier.semantics { heading() })
         content()
     }
@@ -117,7 +120,6 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 private fun Empty(text: String) {
     val c = CarTheme.colors
     Text(text, style = textStyle(14, line = 1.6f), color = c.sub, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
-    HorizontalDivider(color = c.track)
 }
 
 @Composable
@@ -151,7 +153,7 @@ private fun Table(head: List<String>, rows: List<List<String>>) {
             if (r == 0) HorizontalDivider(color = c.track)
         }
     }
-    HorizontalDivider(color = c.track, modifier = Modifier.padding(top = if (open) 10.dp else 0.dp))
+    if (open) Spacer(Modifier.height(10.dp))
 }
 
 private fun niceStep(range: Double): Double {
@@ -239,11 +241,11 @@ private fun Economy(segments: List<FuelSegment>, average: Double?, start: LocalD
         val path = Path()
         segments.forEachIndexed { i, e -> if (i == 0) path.moveTo(x(e.endDate), y(e.kmPerL)) else path.lineTo(x(e.endDate), y(e.kmPerL)) }
         clipRect(right = left - 10.dp.toPx() + (size.width - left + 20.dp.toPx()) * grow) {
-            drawPath(path, c.ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, c.accent, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             segments.forEachIndexed { i, e ->
                 val p = Offset(x(e.endDate), y(e.kmPerL))
-                drawCircle(c.bg, (if (i == picked) 8 else 6).dp.toPx(), p)
-                drawCircle(if (i == picked) c.accent else c.ink, (if (i == picked) 6 else 4).dp.toPx(), p)
+                drawCircle(c.surface, (if (i == picked) 8 else 6).dp.toPx(), p)
+                drawCircle(c.accent, (if (i == picked) 6 else 4).dp.toPx(), p)
             }
         }
     }
@@ -293,7 +295,7 @@ private fun Distance(months: List<Pair<YearMonth, Double>>) {
     Headline(Fmt.whole(km), "km", monthText(month))
     Bars(
         "月ごとの走行距離の棒グラフ。12 か月の合計 ${Fmt.whole(months.sumOf { it.second })} km", months.map { it.first }, months.map { it.second }, { Fmt.whole(it) }, picked, { picked = it }, 42f,
-    ) { i, x, w, y -> bar(if (i == picked) c.accent else c.ink, x, y(months[i].second), w, y(0.0) - y(months[i].second), true) }
+    ) { i, x, w, y -> bar(if (i == picked) c.accent else lerp(c.surface, c.accent, 0.45f), x, y(months[i].second), w, y(0.0) - y(months[i].second), true) }
     Text("自動と手動で記録した走行の合計です", style = textStyle(13), color = c.sub, modifier = Modifier.padding(top = 4.dp))
     Table(listOf("月", "距離"), months.reversed().filter { it.second > 0 }.map { listOf(monthText(it.first), "${Fmt.one(it.second)} km") })
 }

@@ -143,7 +143,7 @@ private fun HomeMenu(actions: HomeActions) {
     var open by remember { mutableStateOf(false) }
     Box {
         RoundButton("メニュー", { open = true }) { Glyph(R.drawable.ic_menu) }
-        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(18.dp), containerColor = c.surface, modifier = Modifier.widthIn(min = 208.dp)) {
+        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(18.dp), containerColor = c.raised, modifier = Modifier.widthIn(min = 208.dp)) {
             listOf(
                 Triple(R.drawable.ic_chart, "グラフ", actions.charts),
                 Triple(R.drawable.ic_wrench, "整備の項目", actions.items),
@@ -259,10 +259,10 @@ private fun Act(label: String, icon: Int, main: Boolean, onClick: () -> Unit, mo
                 .size(60.dp)
                 .then(if (main) Modifier.shadow(10.dp, CircleShape, ambientColor = c.accent, spotColor = c.accent) else Modifier)
                 .clip(CircleShape)
-                .background(if (main) c.accent else c.raised)
+                .background(if (main) c.fill else c.raised)
                 .then(if (main) Modifier else Modifier.border(1.dp, c.edge, CircleShape)),
             contentAlignment = Alignment.Center,
-        ) { Glyph(icon, 28.dp, if (main) c.onAccent else c.ink) }
+        ) { Glyph(icon, 28.dp, if (main) c.onFill else c.ink) }
         Text(label, style = textStyle(14, FontWeight.Bold, 1.25f), maxLines = 1, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, 0.5.sp), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 7.dp))
     }
 }

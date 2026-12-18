@@ -2,6 +2,7 @@ package io.github.kotaooka.carlog.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.kotaooka.carlog.domain.CarPaint
 import io.github.kotaooka.carlog.domain.DefaultItems
 import io.github.kotaooka.carlog.domain.OdometerEstimate
 import io.github.kotaooka.carlog.domain.OdometerReading
@@ -29,6 +30,14 @@ class Settings(context: Context) {
     fun setCarName(name: String) {
         prefs.edit().putString(KEY_CAR, name).apply()
         _carName.value = name
+    }
+
+    private val _carPaint = MutableStateFlow(CarPaint.of(prefs.getString(KEY_PAINT, null)) ?: CarPaint.DEFAULT)
+    val carPaint: StateFlow<CarPaint> = _carPaint
+
+    fun setCarPaint(paint: CarPaint) {
+        prefs.edit().putString(KEY_PAINT, paint.id).apply()
+        _carPaint.value = paint
     }
 
     fun setIntervalsReviewed() {
@@ -83,6 +92,7 @@ class Settings(context: Context) {
 
     private companion object {
         const val KEY_CAR = "carName"
+        const val KEY_PAINT = "carPaint"
         const val KEY_REVIEWED = "intervalsReviewed"
         const val KEY_SEEDED = "itemsSeeded"
         const val KEY_ASKED = "notificationAsked"
@@ -144,7 +154,7 @@ class Repository(private val dao: CarDao, val settings: Settings) {
         val records = toRecords(dao.recordsNow(), dao.recordItemsNow())
         val items = dao.itemsNow().map { it.toModel() }
         val meters = dao.readingsNow().filter { it.fuelId == null && it.recordId == null }.map { OdometerReading(it.atMs, it.km) }
-        return Snapshot(settings.carName.value, fuel, records, items, settings.tankLiters.value, dao.tripsNow().map { it.toModel() }, meters)
+        return Snapshot(settings.carName.value, fuel, records, items, settings.tankLiters.value, dao.tripsNow().map { it.toModel() }, meters, carPaint = settings.carPaint.value.id)
     }
 
     suspend fun replaceAll(s: Snapshot) {
@@ -159,6 +169,7 @@ class Repository(private val dao: CarDao, val settings: Settings) {
             trips = s.trips?.map { it.toEntity() },
         )
         settings.setCarName(s.carName)
+        CarPaint.of(s.carPaint)?.let(settings::setCarPaint)
         if (s.trips != null) settings.setTankLiters(s.tankLiters)
         settings.itemsSeeded = true
         settings.notifiedKeys = emptySet()
@@ -181,6 +192,7 @@ data class Snapshot(
     val trips: List<TripSummary>? = null,
     val readings: List<OdometerReading> = emptyList(),
     val drive: DriveSnapshot? = null,
+    val carPaint: String? = null,
 )
 
 data class DriveSnapshot(val trips: List<DriveTrip>, val places: List<NamedPlace>)

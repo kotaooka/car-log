@@ -95,6 +95,7 @@ def masked(socket, paint):
     b.default_value = paint
     tree.links.new(mask.outputs[0], mix.inputs[0])
     tree.links.new(out, socket)
+    return b
 
 
 source = bsdf.inputs["Base Color"].links[0].from_socket
@@ -114,11 +115,11 @@ shade.operation = "SCALE"
 tree.links.new(source, shade.inputs[0])
 tree.links.new(value.outputs[0], shade.inputs["Scale"])
 tree.links.new(shade.outputs[0], bsdf.inputs["Base Color"])
-masked(bsdf.inputs["Base Color"], (*args["paint"], 1))
+paint = masked(bsdf.inputs["Base Color"], (*args["paint"], 1))
 masked(bsdf.inputs["Metallic"], 0.75)
-masked(bsdf.inputs["Roughness"], 0.36)
-masked(bsdf.inputs["Coat Weight"], 0.7)
-bsdf.inputs["Coat Roughness"].default_value = 0.08
+masked(bsdf.inputs["Roughness"], args.get("rough", 0.36))
+masked(bsdf.inputs["Coat Weight"], args.get("coat", 0.7))
+bsdf.inputs["Coat Roughness"].default_value = args.get("coat_rough", 0.08)
 
 hinge = Vector((0, -0.34 - 0.27, 0.96 - floor))
 hood = [o for o in meshes if o.name.startswith("hood_")]
@@ -176,8 +177,8 @@ def light(theme, top):
     lights.clear()
     dark = theme == "dark"
     sky.inputs[0].default_value = (0.45, 0.6, 0.7, 1) if dark else (0.93, 0.97, 1, 1)
-    sky.inputs[1].default_value = 0.22 if dark else 0.75
-    k = 0.6 if dark else 1.0
+    sky.inputs[1].default_value = 0.22 if dark else args.get("sky", 0.75)
+    k = 0.6 if dark else args.get("key", 1.0)
     rim = 1.9 if dark else 1.0
     if top:
         area((-4.4, -0.2, 4.2), (6.5, 2.2), 620 * k, (0, 0, 0.5))
@@ -240,13 +241,14 @@ def soften(path, edge):
     bpy.data.images.remove(image)
 
 
-def read(path):
+def read(path, keep=False):
     image = bpy.data.images.load(path, check_existing=False)
     w, h = image.size
     pixels = np.empty(w * h * 4, dtype=np.float32)
     image.pixels.foreach_get(pixels)
     bpy.data.images.remove(image)
-    os.remove(path)
+    if not keep:
+        os.remove(path)
     return pixels.reshape(h, w, 4)
 
 
@@ -267,6 +269,21 @@ def join(path, shadow):
     bpy.data.images.remove(image)
 
 
+def glow(path, gamma=1.2, top=0.72):
+    white, black = read(path + "-white.png"), read(path + ".png", keep=True)
+    light = np.clip(white[..., :3] * white[..., 3:] - black[..., :3] * black[..., 3:], 0, 1).mean(axis=2)
+    light = np.where(light < 0.012, 0, (light / top) ** gamma * top)
+    h, w = light.shape
+    pixels = np.ones((h, w, 4), dtype=np.float32)
+    pixels[..., :3] = np.clip(light, 0, 1)[..., None]
+    image = bpy.data.images.new("glow", w, h, alpha=False)
+    image.pixels.foreach_set(pixels.ravel())
+    image.filepath_raw = path.replace("car_", "glow_car_").replace("part_", "glow_part_") + ".webp"
+    image.file_format = "WEBP"
+    image.save(quality=args["webp"])
+    bpy.data.images.remove(image)
+
+
 prefs = bpy.context.preferences.addons["cycles"].preferences
 prefs.compute_device_type = "OPTIX"
 prefs.get_devices()
@@ -277,6 +294,7 @@ scene.cycles.device = "GPU"
 scene.cycles.samples = args.get("samples", 128)
 scene.cycles.use_denoising = True
 scene.cycles.denoiser = "OPENIMAGEDENOISE"
+scene.cycles.denoising_use_gpu = True
 scene.render.film_transparent = True
 scene.render.use_persistent_data = True
 scene.view_settings.view_transform = "AgX"
@@ -306,6 +324,12 @@ for shot in args["shots"]:
         o.is_holdout = False
     scene.render.filepath = path + ".png"
     bpy.ops.render.render(write_still=True)
+    if args.get("glow"):
+        paint.default_value = (0.72, 0.74, 0.76, 1)
+        scene.render.filepath = path + "-white.png"
+        bpy.ops.render.render(write_still=True)
+        paint.default_value = (*args["paint"], 1)
+        glow(path)
     if shot.get("shadow", True):
         ground.hide_render = False
         for o in meshes:

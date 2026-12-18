@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.kotaooka.carlog.CarLogApp
 import io.github.kotaooka.carlog.data.Repository
+import io.github.kotaooka.carlog.domain.CarPaint
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
@@ -92,6 +93,8 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun saveItem(i: MaintenanceItem) = viewModelScope.launch { repository.saveItem(i) }
     fun deleteItem(id: Long) = viewModelScope.launch { repository.deleteItem(id) }
     fun setCarName(name: String) = repository.settings.setCarName(name)
+    val paint: StateFlow<CarPaint> = repository.settings.carPaint
+    fun setCarPaint(paint: CarPaint) = repository.settings.setCarPaint(paint)
     fun setTankLiters(liters: Int?) = repository.settings.setTankLiters(liters)
     fun setMapOn(on: Boolean) = repository.settings.setMapOn(on)
     fun setWelcomed() = repository.settings.setWelcomed()

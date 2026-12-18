@@ -44,6 +44,7 @@ import androidx.navigation.navArgument
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import io.github.kotaooka.carlog.drive.TripService
 import io.github.kotaooka.carlog.notify.DueNotifications
+import io.github.kotaooka.carlog.ui.car.PaintScreen
 import io.github.kotaooka.carlog.ui.care.CareActions
 import io.github.kotaooka.carlog.ui.care.CareScreen
 import io.github.kotaooka.carlog.ui.charts.ChartsScreen
@@ -60,6 +61,7 @@ import io.github.kotaooka.carlog.ui.settings.LicensesScreen
 import io.github.kotaooka.carlog.ui.settings.SettingsActions
 import io.github.kotaooka.carlog.ui.settings.SettingsScreen
 import io.github.kotaooka.carlog.ui.theme.CarTheme
+import io.github.kotaooka.carlog.ui.theme.LocalCarPaint
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import io.github.kotaooka.carlog.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.launch
@@ -125,7 +127,7 @@ fun AppNav(vm: CarViewModel) {
     Box(Modifier.fillMaxSize().background(c.bg)) {
         if (data.loaded && !data.welcomed) {
             WelcomeScreen(
-                data,
+                data, vm::setCarPaint,
                 onCar = { name, km, tank ->
                     vm.setCarName(name)
                     if (km != null) vm.addReading(km)
@@ -218,6 +220,7 @@ fun AppNav(vm: CarViewModel) {
                     ItemEditScreen(data, entry.id(), { vm.saveItem(it) }, { vm.deleteItem(it) }, ::back)
                 }
                 composable("car") { CarLinkScreen(::back) }
+                composable("paint") { PaintScreen(LocalCarPaint.current, vm::setCarPaint, ::back) }
                 composable("licenses") { LicensesScreen(::back) }
                 composable("settings") {
                     SettingsScreen(
@@ -227,7 +230,7 @@ fun AppNav(vm: CarViewModel) {
                             car = { go("car") }, items = { go("items") }, clearTrips = { vm.clearTrips() },
                             export = { uri, paths -> vm.exportTo(uri, paths) }, import = { vm.readImport(it) },
                             confirmImport = { vm.confirmImport() }, cancelImport = { vm.cancelImport() },
-                            licenses = { go("licenses") }, tell = tell, back = ::back,
+                            licenses = { go("licenses") }, paint = { go("paint") }, tell = tell, back = ::back,
                         ),
                     )
                 }

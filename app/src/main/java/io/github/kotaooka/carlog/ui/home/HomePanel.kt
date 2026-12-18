@@ -227,9 +227,9 @@ private fun LazyListScope.addRow(key: String, icon: Int, label: String, onClick:
 @Composable
 private fun Line(title: String, value: String, unit: String, detail: String, side: String, selected: Boolean, label: String, onClick: () -> Unit) {
     val c = CarTheme.colors
-    val fill by animateFloatAsState(if (selected) 0.1f else 0f, tween(150), label = "pick")
+    val fill by animateFloatAsState(if (selected) (if (c.dark) 0.2f else 0.1f) else 0f, tween(150), label = "pick")
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.ink.copy(alpha = fill))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.accent.copy(alpha = fill))
             .clickable(onClickLabel = label, onClick = onClick)
             .semantics(mergeDescendants = true) { if (selected) stateDescription = "地図に出しています" }
             .heightIn(min = 64.dp).padding(8.dp),

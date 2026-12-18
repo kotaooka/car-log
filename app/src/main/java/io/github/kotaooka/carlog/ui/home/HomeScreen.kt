@@ -47,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -56,6 +58,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -84,7 +87,9 @@ import io.github.kotaooka.carlog.ui.car.CAR_FROM_EL
 import io.github.kotaooka.carlog.ui.car.CAR_NOSE
 import io.github.kotaooka.carlog.ui.car.CAR_TARGET_M
 import io.github.kotaooka.carlog.ui.car.CAR_TO_EL
+import io.github.kotaooka.carlog.ui.car.CAR_TOP
 import io.github.kotaooka.carlog.ui.car.CAR_TURN
+import io.github.kotaooka.carlog.ui.car.ENGINE_OPEN
 import io.github.kotaooka.carlog.ui.car.rememberFrames
 import io.github.kotaooka.carlog.ui.clockText
 import io.github.kotaooka.carlog.ui.components.RoundButton
@@ -162,7 +167,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
     var footPx by remember { mutableFloatStateOf(0f) }
     var grabPx by remember { mutableFloatStateOf(0f) }
     var mapState by remember { mutableStateOf(MapState.LOADING) }
-    val frames = rememberFrames(CAR_TURN, if (wasOpen) CAR_TURN.lastIndex else 0)
+    val frames = rememberFrames(CAR_TURN, if (wasOpen) CAR_TURN.base.lastIndex else 0, wait = true, next = AFTER_HOME)
 
     val trip = data.trips.firstOrNull { it.id == chosen } ?: data.trips.firstOrNull()
     val dueList = remember(data) { MaintenanceDue.sortForHome(dues(data)) }
@@ -307,8 +312,16 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             val focus = if (cam != null) Offset(cam.focusX, cam.focusY) else Offset(home.x, mix(homeY, (topBar + 100f + open) / 2, e) * d)
             val el = Math.toRadians(mix(CAR_FROM_EL, CAR_TO_EL, e).toDouble())
             val lift = (CAR_TARGET_M * cos(el) / CAR_FRAME_M * side).toFloat()
-            val image = frames[Math.round(e * (CAR_TURN.size - 1))] ?: return@Canvas
+            val image = frames[Math.round(e * (frames.count - 1))] ?: return@Canvas
             val topLeft = Offset(focus.x - side / 2, focus.y - lift - side / 2)
+            val pool = 1f - smooth(0f, 0.35f, e)
+            if (pool > 0f) {
+                val center = Offset(focus.x, focus.y + 14f * d * carScale)
+                val radius = side * 0.46f
+                scale(1f, 0.3f, center) {
+                    drawCircle(Brush.radialGradient(listOf(c.accent.copy(alpha = if (c.dark) 0.34f else 0.2f), Color.Transparent), center, radius), radius, center, alpha = pool)
+                }
+            }
             rotate(pitch.value, Offset(focus.x, focus.y)) {
                 drawImage(image, dstOffset = IntOffset(topLeft.x.toInt(), topLeft.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
             }
@@ -370,9 +383,10 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             Text(
                 MAP_CREDIT, style = textStyle(9).capped(1.2f), color = c.sub, maxLines = 1,
                 modifier = Modifier.align(Alignment.TopEnd).graphicsLayer {
-                    translationY = mix(header + 2f, open - 20f, smooth(0f, 1f, p.value)) * d
-                    alpha = 0.85f
-                }.padding(end = 12.dp),
+                    translationY = mix(header, open - 22f, smooth(0f, 1f, p.value)) * d
+                }.drawBehind {
+                    drawRoundRect(c.bg, cornerRadius = CornerRadius(6f * d), alpha = 0.8f * smooth(0.3f, 0.8f, p.value))
+                }.padding(start = 8.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
             )
         }
 
@@ -400,6 +414,8 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
         }
     }
 }
+
+private val AFTER_HOME = listOf(CAR_TOP, ENGINE_OPEN)
 
 @Composable
 private fun PlainGround(modifier: Modifier, centerY: Float) {
@@ -455,7 +471,7 @@ private fun PlaceTag(name: String, fade: (Float) -> Float, at: io.github.kotaook
                 alpha = if (size == IntSize.Zero) 0f else fade(1f)
             }
             .shadow(6.dp, RoundedCornerShape(8.dp), ambientColor = c.shadow, spotColor = c.shadow)
-            .background(c.surface)
+            .background(c.raised)
             .padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }

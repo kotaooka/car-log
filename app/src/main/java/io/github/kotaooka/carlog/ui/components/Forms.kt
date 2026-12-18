@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -104,7 +105,7 @@ private fun Cells(label: String, hint: String?, onClick: () -> Unit, modifier: M
         }
     }
     val base = modifier.fillMaxWidth().clickable(interactionSource = null, indication = null, onClick = onClick).heightIn(min = 60.dp).padding(horizontal = 4.dp, vertical = 4.dp)
-    if (LocalDensity.current.fontScale > 1.3f) {
+    if (LocalDensity.current.fontScale > 1.2f) {
         Column(base, verticalArrangement = Arrangement.Center) {
             name(Modifier.padding(top = 6.dp))
             Box(Modifier.align(Alignment.End)) { value() }
@@ -274,9 +275,24 @@ fun LinkLine(icon: Int, label: String, hint: String?, modifier: Modifier = Modif
 }
 
 @Composable
+fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = CarTheme.colors
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier.fillMaxWidth().clip(shape).background(c.surface)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, (placeable.height - 1.dp.roundToPx()).coerceAtLeast(0)) { placeable.place(0, 0) }
+            }
+            .padding(horizontal = 12.dp),
+        content = content,
+    )
+}
+
+@Composable
 fun Heading(text: String, modifier: Modifier = Modifier, note: String? = null) {
     val c = CarTheme.colors
-    Column(modifier.padding(start = 4.dp, end = 4.dp, top = 26.dp, bottom = 4.dp)) {
+    Column(modifier.padding(start = 8.dp, end = 8.dp, top = 26.dp, bottom = 10.dp)) {
         Text(text, style = textStyle(16, FontWeight.Bold), color = c.ink, modifier = Modifier.semantics { heading() })
         if (note != null) Text(note, style = textStyle(13), color = c.sub, modifier = Modifier.padding(top = 2.dp))
     }
