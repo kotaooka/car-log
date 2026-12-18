@@ -11,6 +11,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "trip")
@@ -19,7 +22,19 @@ data class TripEntity(
     val startedAtMs: Long,
     val endedAtMs: Long? = null,
     val meters: Double = 0.0,
+    val startPlace: String? = null,
+    val endPlace: String? = null,
 )
+
+@Entity(tableName = "named_place")
+data class NamedPlaceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+)
+
+data class TripEnd(val tripId: Long, val lat: Double, val lon: Double)
 
 @Entity(
     tableName = "trip_point",
@@ -53,7 +68,7 @@ interface DriveDao {
     @Insert
     suspend fun insertEvent(e: DriveEventEntity)
 
-    @Query("SELECT * FROM trip ORDER BY startedAtMs DESC LIMIT 50")
+    @Query("SELECT * FROM trip WHERE endedAtMs IS NOT NULL ORDER BY startedAtMs DESC")
     fun trips(): Flow<List<TripEntity>>
 
     @Query("SELECT * FROM drive_event ORDER BY id DESC LIMIT 200")
@@ -64,6 +79,65 @@ interface DriveDao {
 
     @Query("SELECT * FROM trip_point WHERE tripId = :tripId ORDER BY id")
     suspend fun points(tripId: Long): List<TripPointEntity>
+
+    @Query("SELECT * FROM trip WHERE endedAtMs IS NOT NULL ORDER BY startedAtMs")
+    suspend fun closedTrips(): List<TripEntity>
+
+    @Query("SELECT * FROM trip WHERE id = :id")
+    suspend fun trip(id: Long): TripEntity?
+
+    @Query("SELECT * FROM trip_point WHERE tripId = :tripId ORDER BY id")
+    fun path(tripId: Long): Flow<List<TripPointEntity>>
+
+    @Query("SELECT tripId, lat, lon FROM trip_point WHERE id IN (SELECT MIN(p.id) FROM trip_point p JOIN trip t ON t.id = p.tripId WHERE t.endedAtMs IS NOT NULL GROUP BY p.tripId)")
+    fun starts(): Flow<List<TripEnd>>
+
+    @Query("SELECT tripId, lat, lon FROM trip_point WHERE id IN (SELECT MAX(p.id) FROM trip_point p JOIN trip t ON t.id = p.tripId WHERE t.endedAtMs IS NOT NULL GROUP BY p.tripId)")
+    fun ends(): Flow<List<TripEnd>>
+
+    @Query("UPDATE trip SET startPlace = :name WHERE id = :id")
+    suspend fun setStartPlace(id: Long, name: String)
+
+    @Query("UPDATE trip SET endPlace = :name WHERE id = :id")
+    suspend fun setEndPlace(id: Long, name: String)
+
+    @Query("SELECT * FROM named_place ORDER BY id")
+    fun places(): Flow<List<NamedPlaceEntity>>
+
+    @Query("SELECT * FROM named_place ORDER BY id")
+    suspend fun placesNow(): List<NamedPlaceEntity>
+
+    @Insert
+    suspend fun insertPlace(e: NamedPlaceEntity): Long
+
+    @Query("UPDATE named_place SET name = :name WHERE id = :id")
+    suspend fun renamePlace(id: Long, name: String)
+
+    @Query("DELETE FROM named_place WHERE id = :id")
+    suspend fun deletePlace(id: Long)
+
+    @Query("DELETE FROM trip WHERE endedAtMs IS NOT NULL")
+    suspend fun clearTrips()
+
+    @Query("DELETE FROM named_place")
+    suspend fun clearPlaces()
+
+    @Query("DELETE FROM drive_event")
+    suspend fun clearEvents()
+
+    @Insert
+    suspend fun insertPoints(e: List<TripPointEntity>)
+
+    @Transaction
+    suspend fun replaceAll(trips: List<Pair<TripEntity, List<TripPointEntity>>>, places: List<NamedPlaceEntity>) {
+        clearTrips()
+        clearPlaces()
+        trips.forEach { (trip, points) ->
+            val id = insertTrip(trip)
+            insertPoints(points.map { it.copy(tripId = id) })
+        }
+        places.forEach { insertPlace(it) }
+    }
 
     @Query("UPDATE trip SET meters = :meters WHERE id = :id")
     suspend fun updateMeters(id: Long, meters: Double)
@@ -78,12 +152,20 @@ interface DriveDao {
     suspend fun deleteTrip(id: Long)
 }
 
-@Database(entities = [TripEntity::class, TripPointEntity::class, DriveEventEntity::class], version = 1, exportSchema = true)
+val DRIVE_MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `trip` ADD COLUMN `startPlace` TEXT")
+        db.execSQL("ALTER TABLE `trip` ADD COLUMN `endPlace` TEXT")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `named_place` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL)")
+    }
+}
+
+@Database(entities = [TripEntity::class, TripPointEntity::class, DriveEventEntity::class, NamedPlaceEntity::class], version = 2, exportSchema = true)
 abstract class DriveDatabase : RoomDatabase() {
     abstract fun dao(): DriveDao
 
     companion object {
         fun build(context: Context): DriveDatabase =
-            Room.databaseBuilder(context, DriveDatabase::class.java, "car-log-drive.db").build()
+            Room.databaseBuilder(context, DriveDatabase::class.java, "car-log-drive.db").addMigrations(DRIVE_MIGRATION_1_2).build()
     }
 }

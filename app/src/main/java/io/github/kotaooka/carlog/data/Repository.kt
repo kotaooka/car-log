@@ -3,6 +3,11 @@ package io.github.kotaooka.carlog.data
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.kotaooka.carlog.domain.DefaultItems
+import io.github.kotaooka.carlog.domain.OdometerEstimate
+import io.github.kotaooka.carlog.domain.OdometerReading
+import io.github.kotaooka.carlog.domain.TripSummary
+import io.github.kotaooka.carlog.domain.drive.Fix
+import io.github.kotaooka.carlog.domain.drive.NamedPlace
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
@@ -12,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.ZoneId
 
 class Settings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -30,6 +36,39 @@ class Settings(context: Context) {
         _intervalsReviewed.value = true
     }
 
+    private val _tankLiters = MutableStateFlow(prefs.getInt(KEY_TANK, 0).takeIf { it > 0 })
+    val tankLiters: StateFlow<Int?> = _tankLiters
+    private val _mapOn = MutableStateFlow(prefs.getBoolean(KEY_MAP, false))
+    val mapOn: StateFlow<Boolean> = _mapOn
+    private val _placesOn = MutableStateFlow(prefs.getBoolean(KEY_PLACES, false))
+    val placesOn: StateFlow<Boolean> = _placesOn
+    private val _welcomed = MutableStateFlow(prefs.getBoolean(KEY_WELCOMED, false))
+    val welcomed: StateFlow<Boolean> = _welcomed
+
+    fun setTankLiters(liters: Int?) {
+        prefs.edit().putInt(KEY_TANK, liters ?: 0).apply()
+        _tankLiters.value = liters
+    }
+
+    fun setMapOn(on: Boolean) {
+        prefs.edit().putBoolean(KEY_MAP, on).apply()
+        _mapOn.value = on
+    }
+
+    fun setPlacesOn(on: Boolean) {
+        prefs.edit().putBoolean(KEY_PLACES, on).apply()
+        _placesOn.value = on
+    }
+
+    fun setWelcomed() {
+        prefs.edit().putBoolean(KEY_WELCOMED, true).apply()
+        _welcomed.value = true
+    }
+
+    var scanNoticeSeen: Boolean
+        get() = prefs.getBoolean(KEY_SCAN_NOTICE, false)
+        set(v) = prefs.edit().putBoolean(KEY_SCAN_NOTICE, v).apply()
+
     var itemsSeeded: Boolean
         get() = prefs.getBoolean(KEY_SEEDED, false)
         set(v) = prefs.edit().putBoolean(KEY_SEEDED, v).apply()
@@ -47,6 +86,11 @@ class Settings(context: Context) {
         const val KEY_REVIEWED = "intervalsReviewed"
         const val KEY_SEEDED = "itemsSeeded"
         const val KEY_ASKED = "notificationAsked"
+        const val KEY_TANK = "tankLiters"
+        const val KEY_MAP = "mapOn"
+        const val KEY_PLACES = "placesOn"
+        const val KEY_WELCOMED = "welcomed"
+        const val KEY_SCAN_NOTICE = "scanNoticeSeen"
         const val KEY_NOTIFIED = "notifiedKeys"
     }
 }
@@ -66,14 +110,28 @@ class Repository(private val dao: CarDao, val settings: Settings) {
         settings.itemsSeeded = true
     }
 
+    val trips: Flow<List<TripSummary>> = dao.trips().map { list -> list.map { it.toModel() } }
+
+    val readings: Flow<List<OdometerReading>> = dao.readings().map { list -> list.map { OdometerReading(it.atMs, it.km) } }
+
+    suspend fun addTrips(trips: List<TripSummary>) = dao.addTrips(trips.map { it.toEntity() })
+
+    suspend fun deleteTrip(startedAtMs: Long) = dao.deleteTrip(startedAtMs)
+
+    suspend fun clearTrips() = dao.clearTrips()
+
+    suspend fun addReading(km: Int) = dao.insertReading(ReadingEntity(atMs = System.currentTimeMillis(), km = km))
+
+    private fun readingTime(date: LocalDate) = OdometerEstimate.readingTime(date, System.currentTimeMillis(), ZoneId.systemDefault())
+
     suspend fun saveFuel(e: FuelEntry) {
-        if (e.id == 0L) dao.insertFuel(e.toEntity()) else dao.updateFuel(e.toEntity())
+        dao.saveFuel(e.toEntity(), readingTime(e.date))
     }
 
     suspend fun deleteFuel(id: Long) = dao.deleteFuel(id)
 
     suspend fun saveRecord(r: MaintenanceRecord) {
-        dao.saveRecord(RecordEntity(r.id, r.date.toEpochDay(), r.odometerKm, r.costYen, r.memo), r.itemIds)
+        dao.saveRecord(RecordEntity(r.id, r.date.toEpochDay(), r.odometerKm, r.costYen, r.memo), r.itemIds, readingTime(r.date))
     }
 
     suspend fun deleteRecord(id: Long) = dao.deleteRecord(id)
@@ -88,7 +146,8 @@ class Repository(private val dao: CarDao, val settings: Settings) {
         val fuel = dao.fuelNow().map { it.toModel() }
         val records = toRecords(dao.recordsNow(), dao.recordItemsNow())
         val items = dao.itemsNow().map { it.toModel() }
-        return Snapshot(settings.carName.value, fuel, records, items)
+        val meters = dao.readingsNow().filter { it.fuelId == null && it.recordId == null }.map { OdometerReading(it.atMs, it.km) }
+        return Snapshot(settings.carName.value, fuel, records, items, settings.tankLiters.value, dao.tripsNow().map { it.toModel() }, meters)
     }
 
     suspend fun replaceAll(s: Snapshot) {
@@ -97,8 +156,13 @@ class Repository(private val dao: CarDao, val settings: Settings) {
             records = s.records.map { RecordEntity(it.id, it.date.toEpochDay(), it.odometerKm, it.costYen, it.memo) },
             items = s.items.map { it.toEntity() },
             links = s.records.flatMap { r -> r.itemIds.distinct().map { RecordItemEntity(r.id, it) } },
+            readings = s.fuel.map { ReadingEntity(atMs = readingTime(it.date), km = it.odometerKm, fuelId = it.id) } +
+                s.records.map { ReadingEntity(atMs = readingTime(it.date), km = it.odometerKm, recordId = it.id) } +
+                s.readings.map { ReadingEntity(atMs = it.atMs, km = it.km) },
+            trips = s.trips?.map { it.toEntity() },
         )
         settings.setCarName(s.carName)
+        if (s.trips != null) settings.setTankLiters(s.tankLiters)
         settings.itemsSeeded = true
         settings.notifiedKeys = emptySet()
     }
@@ -116,7 +180,26 @@ data class Snapshot(
     val fuel: List<FuelEntry>,
     val records: List<MaintenanceRecord>,
     val items: List<MaintenanceItem>,
+    val tankLiters: Int? = null,
+    val trips: List<TripSummary>? = null,
+    val readings: List<OdometerReading> = emptyList(),
+    val drive: DriveSnapshot? = null,
 )
+
+data class DriveSnapshot(val trips: List<DriveTrip>, val places: List<NamedPlace>)
+
+data class DriveTrip(
+    val startedAtMs: Long,
+    val endedAtMs: Long,
+    val meters: Double,
+    val startPlace: String?,
+    val endPlace: String?,
+    val path: List<Fix>,
+)
+
+private fun TripSummaryEntity.toModel() = TripSummary(startedAtMs, endedAtMs, meters)
+
+private fun TripSummary.toEntity() = TripSummaryEntity(startedAtMs = startedAtMs, endedAtMs = endedAtMs, meters = meters)
 
 private fun FuelEntity.toModel() =
     FuelEntry(id, LocalDate.ofEpochDay(epochDay), odometerKm, centiliters, priceYen, fullTank, memo)

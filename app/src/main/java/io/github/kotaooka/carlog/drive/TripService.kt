@@ -112,6 +112,7 @@ class TripService : LifecycleService() {
         tripId = null
         link = TripLink()
         val meters = store.close(id, endedAt)
+        (applicationContext as CarLogApp).syncTrips()
         store.log(if (meters == null) "300 m 未満なので残しませんでした" else "記録を終えました（${kilometers(meters)} km）")
     }
 

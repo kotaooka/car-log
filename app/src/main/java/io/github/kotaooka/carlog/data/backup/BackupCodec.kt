@@ -1,6 +1,12 @@
 package io.github.kotaooka.carlog.data.backup
 
+import io.github.kotaooka.carlog.data.DriveSnapshot
+import io.github.kotaooka.carlog.data.DriveTrip
 import io.github.kotaooka.carlog.data.Snapshot
+import io.github.kotaooka.carlog.domain.OdometerReading
+import io.github.kotaooka.carlog.domain.TripSummary
+import io.github.kotaooka.carlog.domain.drive.Fix
+import io.github.kotaooka.carlog.domain.drive.NamedPlace
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
@@ -26,7 +32,36 @@ private data class BackupFile(
     val items: List<ItemDto> = emptyList(),
     val fuel: List<FuelDto> = emptyList(),
     val maintenanceRecords: List<RecordDto> = emptyList(),
+    val tankLiters: Int? = null,
+    val trips: List<TripDto>? = null,
+    val odometerReadings: List<ReadingDto> = emptyList(),
+    val drive: DriveDto? = null,
 )
+
+@Serializable
+private data class TripDto(val startedAtMs: Long, val endedAtMs: Long, val meters: Double)
+
+@Serializable
+private data class ReadingDto(val atMs: Long, val km: Int)
+
+@Serializable
+private data class DriveDto(val trips: List<DriveTripDto> = emptyList(), val places: List<PlaceDto> = emptyList())
+
+@Serializable
+private data class DriveTripDto(
+    val startedAtMs: Long,
+    val endedAtMs: Long,
+    val meters: Double,
+    val startPlace: String? = null,
+    val endPlace: String? = null,
+    val path: List<PointDto> = emptyList(),
+)
+
+@Serializable
+private data class PointDto(val t: Long, val lat: Double, val lon: Double, val acc: Float)
+
+@Serializable
+private data class PlaceDto(val name: String, val lat: Double, val lon: Double)
 
 @Serializable
 private data class FuelDto(
@@ -65,7 +100,7 @@ private data class ItemDto(
 
 object BackupCodec {
     const val APP = "io.github.kotaooka.carlog"
-    const val FORMAT_VERSION = 1
+    const val FORMAT_VERSION = 2
     const val MSG_OTHER_APP = "このアプリで書き出したファイルではありません。car-log で書き出した .json を選んでください"
     const val MSG_NEWER = "新しい版の car-log で書き出したファイルです。アプリを更新してから読み込んでください"
     const val MSG_BROKEN = "ファイルの形式が違います。car-log で書き出した .json を選んでください"
@@ -92,6 +127,15 @@ object BackupCodec {
             },
             fuel = s.fuel.map { FuelDto(it.id, it.date.toString(), it.odometerKm, it.centiliters / 100.0, it.priceYen, it.fullTank, it.memo) },
             maintenanceRecords = s.records.map { RecordDto(it.id, it.date.toString(), it.odometerKm, it.costYen, it.memo, it.itemIds) },
+            tankLiters = s.tankLiters,
+            trips = s.trips?.map { TripDto(it.startedAtMs, it.endedAtMs, it.meters) },
+            odometerReadings = s.readings.map { ReadingDto(it.atMs, it.km) },
+            drive = s.drive?.let { d ->
+                DriveDto(
+                    d.trips.map { t -> DriveTripDto(t.startedAtMs, t.endedAtMs, t.meters, t.startPlace, t.endPlace, t.path.map { PointDto(it.timeMs, it.lat, it.lon, it.accuracyM) }) },
+                    d.places.map { PlaceDto(it.name, it.lat, it.lon) },
+                )
+            },
         )
         return json.encodeToString(BackupFile.serializer(), file)
     }
@@ -127,6 +171,15 @@ object BackupCodec {
                     },
                     records = f.maintenanceRecords.map {
                         MaintenanceRecord(it.id, LocalDate.parse(it.date), it.odometerKm, it.costYen, it.memo, it.itemIds.filter { id -> id in itemIds })
+                    },
+                    tankLiters = f.tankLiters?.takeIf { it > 0 },
+                    trips = f.trips?.map { TripSummary(it.startedAtMs, it.endedAtMs, it.meters) },
+                    readings = f.odometerReadings.map { OdometerReading(it.atMs, it.km) },
+                    drive = f.drive?.let { d ->
+                        DriveSnapshot(
+                            d.trips.map { t -> DriveTrip(t.startedAtMs, t.endedAtMs, t.meters, t.startPlace, t.endPlace, t.path.map { Fix(it.t, it.lat, it.lon, it.acc) }) },
+                            d.places.map { NamedPlace(0, it.name, it.lat, it.lon) },
+                        )
                     },
                 ),
             )
