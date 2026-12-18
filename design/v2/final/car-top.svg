@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-125 -245 250 490" width="125" height="245">
+<defs>
+<linearGradient id="b" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#6E2A0E"/><stop offset=".1" stop-color="#E08A5B"/><stop offset=".24" stop-color="#C0592B"/><stop offset=".8" stop-color="#A8481F"/><stop offset="1" stop-color="#5A210A"/></linearGradient>
+<linearGradient id="h" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#F0AC87" stop-opacity=".1"/><stop offset=".35" stop-color="#F6BE9E" stop-opacity=".85"/><stop offset="1" stop-color="#F0AC87" stop-opacity="0"/></linearGradient>
+<linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#A9C2CB"/><stop offset=".5" stop-color="#55707B"/><stop offset="1" stop-color="#34474F"/></linearGradient>
+<linearGradient id="r" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#4A595F"/><stop offset=".3" stop-color="#222C30"/><stop offset="1" stop-color="#0F1517"/></linearGradient>
+</defs>
+<path d="M-82 -190H-103V-128H-82ZM82 -190H103V-128H82ZM-82 112H-104V176H-82ZM82 112H104V176H82Z" fill="#14191B"/>
+<path d="M-90 -84L-116 -84Q-121 -76 -118 -64L-90 -62ZM90 -84L116 -84Q121 -76 118 -64L90 -62Z" fill="#A8481F"/>
+<path d="M0 -235C56 -235 72 -226 82 -214 95 -198 99 -170 98 -130 95 -60 95 0 96 40 100 110 101 170 91 208 80 230 50 235 0 235S-80 230 -91 208C-101 170 -100 110 -96 40 -95 0 -95 -60 -98 -130 -99 -170 -95 -198 -82 -214 -72 -226 -56 -235 0 -235Z" fill="url(#b)"/>
+<path d="M0 -216C30 -216 50 -212 58 -204 72 -180 78 -150 79 -108 50 -118 -50 -118 -79 -108 -78 -150 -72 -180 -58 -204 -50 -212 -30 -216 0 -216Z" fill="url(#h)"/>
+<path d="M54 -212C78 -208 91 -190 94 -156L80 -172C74 -186 66 -194 52 -200ZM-54 -212C-78 -208 -91 -190 -94 -156L-80 -172C-74 -186 -66 -194 -52 -200Z" fill="#FFFFFF"/>
+<path d="M0 -114C40 -114 66 -106 84 -92 88 -20 88 60 78 150 74 178 72 190 70 198 40 206 -40 206 -70 198 -72 190 -74 178 -78 150 -88 60 -88 -20 -84 -92 -66 -106 -40 -114 0 -114Z" fill="#11181B"/>
+<path d="M0 -104C36 -104 58 -98 76 -86L60 -36C40 -42 -40 -42 -60 -36L-76 -86C-58 -98 -36 -104 0 -104Z" fill="url(#g)"/>
+<path d="M0 -36C30 -36 48 -34 62 -28 71 30 70 100 60 152 40 160 -40 160 -60 152 -70 100 -71 30 -62 -28 -48 -34 -30 -36 0 -36Z" fill="url(#r)"/>
+<path d="M-56 164C-30 170 30 170 56 164L62 190C34 198 -34 198 -62 190Z" fill="url(#g)" opacity=".8"/>
+<path d="M-90 186C-80 212 -50 216 0 216S80 212 90 186L92 204C80 228 48 230 0 230S-80 228 -92 204Z" fill="#D3202B"/>
+</svg>

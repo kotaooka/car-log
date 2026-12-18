@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>car-log v2 A 書体の候補</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=Big+Shoulders+Display:wght@600;700&family=LINE+Seed+JP:wght@400;700&family=M+PLUS+1p:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Overpass:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--mist:#EEF1F0;--road:#D5DBDA;--ink:#1C2426;--sub:#4C5A5D;--copper:#A8481F;--warn:#B85C00;--line:#BAC4C3}
+*{box-sizing:border-box;margin:0}
+body{background:var(--mist);color:var(--ink);width:100%;max-width:412px}
+section{padding:30px 20px 34px;font-family:var(--ui),sans-serif}
+section:nth-child(even){background:var(--road)}
+.f1{--ui:"M PLUS 1p";--num:"Overpass";--mid:500;--fig:600;--big:54px;--l:30px}
+.f2{--ui:"LINE Seed JP";--num:"Big Shoulders Display";--mid:400;--fig:700;--big:66px;--l:38px}
+.f3{--ui:"Noto Sans JP";--num:"B612";--mid:500;--fig:700;--big:46px;--l:25px}
+.num{font-family:var(--num),var(--ui),sans-serif;font-variant-numeric:tabular-nums;font-weight:var(--fig)}
+header{display:grid;grid-template-columns:40px 1fr;gap:2px 12px;align-items:center;margin-bottom:22px}
+header b{grid-row:1/3;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--mist);font-size:20px;line-height:1}
+header h2{font-size:16px;font-weight:700;line-height:1.3}
+header p{text-wrap:balance;font-size:13px;color:var(--sub);line-height:1.45}
+h1{font-size:30px;font-weight:700;line-height:1.3}
+.odo{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.odo span{font-size:var(--big);line-height:1}
+.odo i{font-style:normal;font-size:20px}
+.body{font-size:16px;line-height:1.7;margin-top:10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.pair small{display:block;font-size:14px;font-weight:700}
+.pair span{font-size:var(--l);line-height:1.2}
+.pair i{font-style:normal;font-size:16px;margin-left:5px}
+.bar{height:4px;border-radius:2px;margin-top:16px;background:linear-gradient(90deg,var(--copper) 66.5%,var(--line) 66.5%)}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+.alert{display:flex;gap:9px;align-items:center;font-size:15px;font-weight:700}
+.alert em{font-style:normal;font-weight:var(--mid)}
+.alert svg{width:24px;height:24px;fill:none;stroke:var(--warn);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button{border:0;height:52px;padding:0 24px;border-radius:26px;background:var(--copper);color:#fff;font:700 16px var(--ui),sans-serif}
+</style>
+</head>
+<body>
+<script src="../data.js"></script>
+<script>
+const D = window.DATA, n = v => Number(v).toLocaleString("ja-JP"), m = D.maintenance[0];
+document.body.insertAdjacentHTML("afterbegin", [
+  ["M PLUS 1p と Overpass", "道路標識の書体の流れをくむ数字で、遠目でも形を見分けやすい"],
+  ["LINE Seed JP と Big Shoulders Display", "案内板のような幅の狭い数字で、桁が多くても大きく置ける"],
+  ["Noto Sans JP と B612", "操縦席の計器のために作られた数字で、見間違えにくい"]
+].map(([name, why], i) => `<section class="f${i + 1}"><header><b class="num">${i + 1}</b><h2>${name}</h2><p>${why}</p></header>
+<h1>${D.car.name}</h1><p class="odo num"><span>${n(D.car.odometerKm)}</span><i>km</i></p>
+<p class="body">${D.trips[0].day}は${D.trips[0].from}から ${D.trips[0].km} km 走り、${D.car.parkedAt} に${D.car.parkedPlace}へ停めました。${D.maintenance[1].name}の交換まで、あと ${D.maintenance[1].leftKm} km です。</p>
+<div class="pair"><p><small>燃費</small><span class="num">${D.car.fuelEconomy}<i>km/L</i></span></p><p><small>給油の金額</small><span class="num">${n(D.receipt.yen)}<i>円</i></span></p></div>
+<div class="bar"></div>
+<div class="row"><p class="alert"><svg viewBox="0 0 24 24"><path d="M12 3.6 21.4 20H2.6Z"/><path d="M12 10v4.6M12 17.2v.1"/></svg><span>${m.name}<br><em>あと ${m.leftDays} 日</em></span></p><button>給油を撮る</button></div></section>`).join(""));
+</script>
+</body>
+</html>

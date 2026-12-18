@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>car-log v2 整備</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;700&family=Overpass:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --mist:#EEF1F0;--ink:#1C2426;--sub:#4C5A5D;--copper:#A8481F;--on-copper:#FFFFFF;--warn:#B85C00;
+  --line:#BAC4C3;--lead:#7F8D8F;--panel:rgba(250,252,251,.9);--panel-solid:#FAFCFB;--ring:rgba(255,255,255,.82);--ring-edge:#C3CCCB;--land:#DFE6E4;--shadow:28,36,38;
+  --ui:"M PLUS 1p",system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;
+  --num:"Overpass","M PLUS 1p",system-ui,sans-serif;
+  --stop:cubic-bezier(.05,.7,.1,1);--std:cubic-bezier(.2,0,0,1);
+}
+[data-theme=dark]{
+  --mist:#162024;--ink:#EAF0EF;--sub:#A9B8BB;--copper:#F0925F;--on-copper:#23120A;--warn:#FFB454;
+  --line:#40525A;--lead:#7C8F95;--panel:rgba(30,43,49,.9);--panel-solid:#1E2B31;--ring:rgba(38,52,58,.86);--ring-edge:#4A5E66;--land:#1C2A30;--shadow:4,8,10;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--mist)}
+body{font:400 16px/1.5 var(--ui);color:var(--ink);-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0}
+button{cursor:pointer;touch-action:manipulation;text-align:left}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:600}
+.icon{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+#app{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:clip;background:var(--mist);user-select:none}
+.map{position:absolute;inset:0;background:var(--land)}
+.map svg{position:absolute;width:980px;height:1080px;left:50%;top:-150px;margin-left:-470px}
+.veil{position:absolute;inset:0;background:linear-gradient(180deg,var(--mist) 11%,transparent 27%),linear-gradient(0deg,var(--mist) 27%,transparent 42%),linear-gradient(color-mix(in srgb,var(--mist) 38%,transparent),color-mix(in srgb,var(--mist) 38%,transparent))}
+#car,#leads,#lens{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+#car{width:540px;height:1120px;transform-origin:0 0}
+.moving #car{will-change:transform}
+#leads,#lens{width:100%;height:100%}
+#grab{position:absolute;touch-action:none;cursor:grab}
+#grab:active{cursor:grabbing}
+.top{position:absolute;left:16px;right:20px;top:44px;display:flex;align-items:center;gap:14px;height:48px}
+.top h1{font-size:20px;font-weight:700}
+.round{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--ring);border:1px solid var(--ring-edge);transition:transform .15s var(--std)}
+.round:active{transform:scale(.94)}
+.call{position:absolute;height:60px;width:104px;transition:transform .15s var(--std)}
+.call:active{transform:scale(.96)}
+.call>span{position:absolute;left:0;right:0;white-space:nowrap}
+.call.r{text-align:right}
+.call .n{bottom:33px;font-size:13px;line-height:16px;font-weight:500;color:var(--sub);text-shadow:0 0 4px var(--mist),0 0 4px var(--mist)}
+.call .v{top:33px;font-size:13px;line-height:20px;font-weight:500;color:var(--sub);text-shadow:0 0 4px var(--mist),0 0 4px var(--mist)}
+.call .num{font-size:15px;margin:0 2px 0 3px}
+.call.soon .n{font-weight:700;font-size:14px;color:var(--ink)}
+.call.soon .v{font-weight:700;color:var(--ink);font-size:14px;top:35px}
+.call.soon .num{font-size:23px;font-weight:700}
+.info{position:absolute;left:16px;right:16px;text-align:center}
+.info h2{font-size:18px;font-weight:700;line-height:1.4}
+.info .big{display:flex;justify-content:center;align-items:baseline;gap:7px;font-weight:700;font-size:18px;line-height:1.1;margin-top:4px}
+.info .big .num{font-size:54px;line-height:1.05;letter-spacing:-.025em}
+.info .st{display:flex;gap:7px;align-items:center;justify-content:center;font-size:15px;font-weight:500;margin-top:2px}
+.info .st .icon{width:21px;height:21px;stroke-width:2;color:var(--sub)}
+.info.soon .st .icon{color:var(--warn)}
+#main{position:absolute;left:20px;width:calc(100% - 40px);height:56px;border-radius:28px;background:var(--copper);color:var(--on-copper);font-weight:700;font-size:17px;text-align:center;transition:transform .15s var(--std);box-shadow:0 8px 18px -8px color-mix(in srgb,var(--copper) 70%,transparent)}
+#main:active{transform:scale(.98)}
+#panel{position:absolute;left:0;right:0;top:0;border-radius:26px 26px 0 0;background:var(--panel);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 -10px 34px rgba(var(--shadow),.16),inset 0 1px 0 rgba(255,255,255,.28);will-change:transform;display:flex;flex-direction:column}
+[data-theme=dark] #panel{box-shadow:0 -10px 34px rgba(var(--shadow),.5),inset 0 1px 0 rgba(255,255,255,.1)}
+#grip{flex:none;height:66px;padding:0 12px 0 20px;touch-action:none;cursor:grab;display:flex;align-items:flex-end;justify-content:space-between;position:relative}
+#grip::before{content:"";position:absolute;left:50%;top:10px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:var(--line)}
+#grip h2{font-size:15px;font-weight:700;line-height:48px}
+#grip button{width:48px;height:48px;display:grid;place-items:center}
+#list{overflow:auto;flex:1;padding:0 12px 24px;overscroll-behavior:contain}
+.row{display:grid;grid-template-columns:24px 1fr auto 20px;gap:0 12px;align-items:center;width:100%;min-height:60px;padding:6px 8px;border-radius:14px}
+.row:active{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.row>.icon{width:22px;height:22px;color:var(--sub)}
+.row.soon>.icon:first-child{color:var(--warn);stroke-width:2}
+.row b{font-weight:500;font-size:15px;line-height:1.35;overflow-wrap:anywhere;word-break:keep-all;min-width:0}
+.row.soon b{font-weight:700}
+.row .v{font-size:13px;font-weight:500;color:var(--sub);white-space:nowrap}
+.row .num{font-size:20px;color:var(--ink);margin:0 3px 0 4px}
+.row .icon.go{width:18px;height:18px;color:var(--lead);transition:transform .16s var(--std)}
+.row[aria-expanded=true] .go{transform:rotate(180deg)}
+.bar{grid-column:2/4;height:3px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;border-radius:2px;background:var(--sub)}
+.soon .bar i{background:var(--warn)}
+.open{padding:2px 8px 12px 44px}
+.open button,.add button{height:48px;padding:0 20px;border-radius:24px;border:1.5px solid var(--ink);font-weight:700;font-size:15px}
+.add{margin:10px 8px 0;padding-top:14px;border-top:1px solid var(--line)}
+.add label{display:block;font-size:13px;font-weight:500;color:var(--sub);margin-bottom:6px}
+.add div{display:flex;gap:10px}
+.add input{flex:1;min-width:0;height:48px;border-radius:12px;border:1px solid var(--lead);padding:0 14px;background:var(--panel-solid);user-select:text}
+.add p{font-size:13px;font-weight:500;margin-top:6px;min-height:20px}
+#toast{position:absolute;left:76px;right:16px;top:42px;min-height:52px;padding:2px 4px 2px 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:var(--mist);font-weight:700;font-size:14px;line-height:1.35;visibility:hidden;z-index:6}
+#toast button{height:48px;padding:0 12px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
+@media (prefers-reduced-transparency:reduce){#panel{background:var(--panel-solid);backdrop-filter:none;-webkit-backdrop-filter:none}.round{background:var(--panel-solid)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#panel{background:var(--panel-solid)}}
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="map" aria-hidden="true"></div><div class="veil"></div>
+  <svg id="car" viewBox="-135 -280 270 560" aria-hidden="true"></svg>
+  <svg id="leads" aria-hidden="true"></svg>
+  <div id="grab" role="img" aria-label="真上から見た車。左右になぞると回ります"></div>
+  <div id="calls"></div>
+  <section id="detail" aria-live="polite"><svg id="lens" aria-hidden="true"></svg><div class="info" id="info"></div></section>
+  <header class="top"><button class="round" id="back"><svg class="icon" viewBox="0 0 24 24"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></button><h1>整備</h1></header>
+  <button id="main"></button>
+  <section id="panel" aria-label="整備の項目"><div id="grip"><h2 id="title"></h2><button id="toggle"><svg class="icon" viewBox="0 0 24 24"><path id="chev" d="M6 14.800 12 8.800l6 6"/></svg></button></div><div id="list"></div></section>
+  <div id="toast" role="status"></div>
+</main>
+<script src="../data.js"></script>
+<script src="../map.js"></script>
+<script>
+const D = window.DATA, q = new URLSearchParams(location.search), $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const theme = q.get("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+document.documentElement.dataset.theme = theme;
+const dark = theme === "dark";
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fmt = n => Number(n).toLocaleString("ja-JP");
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const safe = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const app = $("#app");
+$(".map").innerHTML = MAP.svg(dark
+  ? { land: "#1C2A30", park: "#1D322F", water: "#1C3A44", minor: "#293A41", major: "#3B4F57", casing: "#152126" }
+  : { land: "#DFE6E4", park: "#CBDACD", water: "#BFD3D6", minor: "#F0F4F3", major: "#FFFFFF", casing: "#C3CDCB" }, { viewBox: "-40 -40 980 1080" });
+
+const half = (y0, segs) => {
+  let d = `M0 ${y0}`, p = [0, y0];
+  const back = [];
+  for (const s of segs) {
+    d += `C${s.join(" ")}`;
+    back.unshift([-s[2], s[3], -s[0], s[1], -p[0], p[1]]);
+    p = [s[4], s[5]];
+  }
+  return d + back.map(s => `C${s.join(" ")}`).join("") + "Z";
+};
+const S = {
+  body: half(-235, [[30, -235, 56, -232, 72, -223], [87, -214, 94.5, -198, 97, -174], [99.5, -150, 99, -126, 97.2, -104], [95.5, -66, 95, -20, 95.5, 30], [96, 66, 98.8, 98, 99.4, 130], [100, 166, 97.5, 190, 91, 208], [83, 227, 56, 235, 0, 235]]),
+  hood: half(-217, [[26, -217, 44, -215, 57, -207.5], [70, -196, 77, -170, 80.5, -142], [82.5, -124, 83, -110, 82, -95], [62, -108, 32, -115, 0, -115]]),
+  cowl: half(-115, [[32, -115, 62, -108, 82, -95], [81, -91, 80, -88, 79, -85], [60, -98, 30, -105, 0, -105]]),
+  shield: half(-107, [[30, -107, 60, -100, 78.5, -87], [73, -68, 67, -50, 62, -33], [42, -39, 20, -41, 0, -41]]),
+  roof: half(-41, [[20, -41, 42, -39, 62, -33], [67.5, -14, 69, 12, 69, 48], [69, 92, 66, 126, 61, 153], [42, 160, 20, 162, 0, 162]]),
+  pano: half(-30, [[18, -30, 36, -28.5, 52, -24.5], [55, -10, 56, 10, 56, 34], [56, 56, 55, 74, 53, 92], [36, 95, 18, 96, 0, 96]]),
+  rear: half(164, [[20, 164, 42, 162, 59, 156], [63, 168, 66, 180, 67, 191], [45, 198, 22, 200, 0, 200]]),
+  side: "M80.5 -82C75.5 -64 70 -46 66.5 -31C71.5 -10 73 18 73 48C73 92 70 124 64.5 152C68 157 73 154 75.5 147C82 112 85.5 70 85.500 24C85.5 -18 84.8 -54 82.8 -80Z",
+  lamp: "M55 -211C70 -210 84 -201 90.5 -184C93.2 -175 94.6 -160 94.2 -146C90 -154 85 -172 77 -184C71 -193 64 -200 55 -204.5Z",
+  tail: "M0 213.5C32 213.5 60 211 76 203C83 199 88 191 91 178C94.5 182 94.5 194 91 205C83 219 50 222 0 222Z"
+};
+const P = dark ? { e: "#1E0A03", d: "#57200A", b: "#8F3C19", m: "#AC5229", h: "#D4845A", w: "#FFDCC6", gl: "#0D1011", gm: "#202629", gh: "#5E6F78" }
+               : { e: "#3F1807", d: "#7F3112", b: "#AE4E25", m: "#C96A3B", h: "#EBA27A", w: "#FFEDE2", gl: "#131618", gm: "#293135", gh: "#8BA5B2" };
+const both = s => s + `<g transform="scale(-1 1)">${s}</g>`;
+const stop = (o, c, a = 1) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`;
+const lin = (id, x1, y1, x2, y2, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops}</linearGradient>`;
+const tread = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-12" y="-33" width="24" height="66" rx="6" fill="#1A1F22"/><path d="M-5 -32V32M5 -32V32M-12 -24l5 4M-12 -14l5 4M-12 -4l5 4M-12 6l5 4M-12 16l5 4M12 -24l-5 4M12 -14l-5 4M12 -4l-5 4M12 6l-5 4M12 16l-5 4"/></g>`;
+const seat = (x, y, w) => `<g transform="translate(${x} ${y})"><rect x="${-w}" y="-20" width="${2 * w}" height="38" rx="9" fill="#353F44"/><rect x="${-w + 4}" y="-17" width="${2 * w - 8}" height="26" rx="6" fill="#48555B"/><rect x="${-w - 1}" y="10" width="${2 * w + 2}" height="14" rx="7" fill="#293034"/><rect x="${-w + 7}" y="20" width="${2 * w - 14}" height="10" rx="5" fill="#3C474C"/></g>`;
+const blur = (id, d) => `<filter id="${id}" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="${d}"/></filter>`;
+
+$("#car").innerHTML = `
+<defs>
+${lin("px", -99, 0, 99, 0, stop(0, P.e) + stop(.018, P.d) + stop(.05, P.b) + stop(.085, P.m) + stop(.14, P.b) + stop(.86, P.b) + stop(.915, P.m) + stop(.95, P.b) + stop(.982, P.d) + stop(1, P.e))}
+${lin("py", 0, -236, 0, 236, stop(0, "#000", .5) + stop(.012, "#000", .2) + stop(.045, "#000", 0) + stop(.9, "#000", 0) + stop(.955, "#000", .24) + stop(1, "#000", .66))}
+${lin("ph", 0, -224, 0, -95, stop(0, P.d) + stop(.1, P.m) + stop(.26, P.h, .92) + stop(.5, P.m) + stop(1, P.d))}
+${lin("phx", -83, 0, 83, 0, stop(0, P.d, .9) + stop(.16, P.b, .1) + stop(.84, P.b, .1) + stop(1, P.d, .9))}
+${lin("pr", -69, 0, 69, 0, stop(0, "#0B1012") + stop(.06, "#3B484D") + stop(.16, "#1C2528") + stop(.84, "#1C2528") + stop(.94, "#3B484D") + stop(1, "#0B1012"))}
+${lin("pm", 0, -85, 0, -67, stop(0, P.h) + stop(.4, P.m) + stop(1, P.d))}
+${lin("cre", 0, -217, 0, -104, stop(0, P.w, 0) + stop(.25, P.w, .75) + stop(.7, P.w, .4) + stop(1, P.w, 0))}
+${lin("crd", 0, -217, 0, -104, stop(0, "#1F0A02", 0) + stop(.3, "#1F0A02", .75) + stop(1, "#1F0A02", .15))}
+${lin("rl", -69, 0, 20, 0, stop(0, "#fff", .1) + stop(.35, "#fff", .46) + stop(1, "#fff", 0))}
+${lin("rr", 69, 0, -20, 0, stop(0, "#fff", .1) + stop(.35, "#fff", .46) + stop(1, "#fff", 0))}
+${lin("by", 0, -217, 0, -100, stop(0, "#1F2528") + stop(.5, "#131618") + stop(1, "#0D0F10"))}
+${lin("ec", -47, -191, 23, -131, stop(0, "#6B7F89") + stop(.3, "#445057") + stop(1, "#293034"))}
+${lin("rb", 0, -181, 0, -161, stop(0, "#60727B") + stop(.5, "#3B474C") + stop(1, "#2D3539"))}
+${lin("gw", 0, -107, 0, -33, stop(0, P.gl) + stop(.35, P.gm) + stop(1, P.gl))}
+${lin("gr", 0, 156, 0, 200, stop(0, P.gl) + stop(.6, P.gm) + stop(1, P.gh, .9))}
+${lin("gs", 64, 0, 86, 0, stop(0, P.gl) + stop(.45, P.gm) + stop(1, P.gl))}
+${lin("sk", -80, -110, 60, 20, stop(0, "#fff", .62) + stop(.34, "#fff", .2) + stop(.35, "#fff", .04) + stop(.5, "#fff", .02) + stop(.51, "#fff", .22) + stop(.62, "#fff", .1) + stop(.63, "#fff", 0))}
+${lin("sp", -60, -40, 60, 100, stop(0, "#fff", .42) + stop(.3, "#fff", .16) + stop(.31, "#fff", .03) + stop(.46, "#fff", .02) + stop(.47, "#fff", .15) + stop(.6, "#fff", .06) + stop(.61, "#fff", 0))}
+${lin("lm", 55, -211, 96, -150, stop(0, "#dfeee9", .75) + stop(.4, "#7A919C", .35) + stop(.7, "#353E43", .3) + stop(1, "#9FBDCC", .5))}
+${lin("tl", 0, 200, 0, 222, stop(0, "#ff6a5c") + stop(.4, "#c81e1a") + stop(1, "#5c0b0b"))}
+<radialGradient id="box">${stop(0, "#fff", .95) + stop(.5, "#fff", .4) + stop(1, "#fff", 0)}</radialGradient>
+<radialGradient id="glo">${stop(0, "#FFB95C", .95) + stop(.45, "#FF9A2E", .42) + stop(1, "#FF9A2E", 0)}</radialGradient>
+${blur("b1", 1.1) + blur("b3", 3.2) + blur("b5", 4.5) + blur("b9", 9)}
+${["body", "hood", "roof", "shield", "pano", "rear"].map(k => `<clipPath id="c-${k}"><path d="${S[k]}"/></clipPath>`).join("")}
+</defs>
+<g id="shadow"><path d="${S.body}" fill="${dark ? "#000" : "#1D2225"}" opacity="${dark ? .75 : .42}" filter="url(#b9)"/></g>
+<path d="${S.body}" fill="${dark ? "#000" : "#1D2225"}" opacity=".62" filter="url(#b5)" transform="scale(1.015 1.006)"/>
+<g id="tyres" fill="#1A1F22">${both(`<rect x="80" y="-190" width="21.5" height="62" rx="6"/><rect x="80" y="112" width="22" height="64" rx="6"/><path d="M100.600 -180v42M101 122v44" stroke="#DDE5E8" stroke-width="1.8" stroke-dasharray="5 3.400" fill="none"/><path d="M100.600 -152v6M101 138v6" stroke="#D9622E" stroke-width="1.800" fill="none"/><path d="M0 0" stroke="#48565C" stroke-width=".8" fill="none"/>`)}</g>
+<g id="mirrors">${both(`<path d="M84 -72C90 -76 96 -78 101 -78L101 -70C96 -68 90 -66 85 -65Z" fill="#101314"/><path d="M96.5 -77C100 -82 110 -85.500 115 -83C118.500 -81 119.200 -75 118 -69.500L97.500 -67.500C96 -70 95.800 -74 96.500 -77Z" fill="url(#pm)"/><path d="M98.500 -78C103 -81.500 110 -83.500 114.500 -81.500" stroke="${P.w}" stroke-width="1.2" opacity=".75" fill="none" stroke-linecap="round"/><path d="M97.300 -67.700L118 -69.700" stroke="#0D1011" stroke-width="2" fill="none"/>`)}</g>
+<path d="${S.body}" fill="url(#px)"/><path d="${S.body}" fill="url(#py)"/>
+<g clip-path="url(#c-body)">
+  <g fill="none" stroke-linecap="round">
+    <g class="lf"><path d="M-82 -205C-50 -226 50 -226 82 -205" stroke="${P.w}" stroke-width="5" opacity=".5" filter="url(#b3)"/></g>
+    <g class="lb"><path d="M-84 196C-50 212 50 212 84 196" stroke="${P.w}" stroke-width="7" opacity=".6" filter="url(#b3)"/></g>
+    ${["ll", "lr"].map((k, i) => `<g class="${k}"><g transform="scale(${i ? 1 : -1} 1)"><path d="M88 -196C92 -150 91 -110 90.5 -60S90 60 92 120 91 180 85 204" stroke="${P.w}" stroke-width="5" opacity=".85" filter="url(#b3)"/><path d="M90.5 -190C94 -150 92.5 -110 91.5 -60S91 60 93.5 120 93 180 87 202" stroke="#fff" stroke-width="1" opacity=".75"/></g></g>`).join("")}
+    ${["sl", "sr"].map((k, i) => `<g class="${k}"><path transform="scale(${i ? 1 : -1} 1)" d="M97 -190C100 -120 96 -60 96 30S101 150 90 212" stroke="#1F0A02" stroke-width="10" opacity=".6" filter="url(#b3)"/></g>`).join("")}
+  </g>
+  ${both(`<g fill="none" stroke="#1F0A02" stroke-linecap="round"><path d="M83.5 -84C88 -86 92 -87 97.5 -87" stroke-width="1.1" opacity=".85"/><path d="M85.5 31C89 31.5 92 31.5 96 31" stroke-width="1.1" opacity=".85"/><path d="M81 112C85 116 90 112 93 104C95 99 97 96 99 95" stroke-width="1.1" opacity=".8"/><path d="M83 -82.8C88 -84.8 92 -85.8 97.5 -85.8M85.5 32.4C89 32.9 92 32.9 96 32.4" stroke="${P.w}" stroke-width=".5" opacity=".6"/><path d="M98.8 -196C92 -188 91.5 -132 98.4 -122M100 106C93 114 92.5 174 99 184" stroke-width="1.6" opacity=".55"/></g><path d="M91.2 11h3.2v14h-3.2zM91 86h3.2v13h-3.2z" fill="${P.d}"/><path d="M91.4 11v14M91.2 86v13" stroke="${P.w}" stroke-width=".7" opacity=".7"/>`)}
+  ${both(`<path d="M96.800 -200C100 -180 100 -140 97.400 -118M99.200 102C100.400 130 100 168 95 192" fill="none" stroke="#14191B" stroke-width="4.200"/><path d="M96.300 -104C95 -66 94.600 -20 95.100 30S96.500 72 98.300 98" fill="none" stroke="#14191B" stroke-width="2"/><path d="M88 214C70 229 40 233.500 0 233.800" fill="none" stroke="#14191B" stroke-width="4"/>`)}
+  <path d="M-50 -231.5C-30 -233.6 30 -233.6 50 -231.5C44 -229.6 24 -230 0 -230S-44 -229.6 -50 -231.5Z" fill="#090B0C" opacity=".85"/><path d="M-70 -219C-46 -226.500 46 -226.500 70 -219" fill="none" stroke="#1F0A02" stroke-width="2.4" opacity=".4" filter="url(#b1)"/><path d="M-66 -222.500C-44 -228.500 44 -228.500 66 -222.500" fill="none" stroke="${P.w}" stroke-width="1.6" opacity=".5" filter="url(#b1)"/>
+  ${both(`<ellipse cx="91" cy="-160" rx="8" ry="36" fill="url(#box)" opacity=".3"/><ellipse cx="92" cy="146" rx="8" ry="40" fill="url(#box)" opacity=".26"/><ellipse cx="78" cy="196" rx="16" ry="24" fill="url(#box)" opacity=".2"/>`)}
+</g>
+<path d="${S.hood}" fill="#1F0A02" transform="scale(1.012 1.004)"/>
+<g id="bonnet"><path d="${S.hood}" fill="url(#ph)"/><path d="${S.hood}" fill="url(#phx)"/>
+<g clip-path="url(#c-hood)" fill="none" stroke-linecap="round">
+  <g class="ll"><ellipse cx="-45" cy="-172" rx="24" ry="50" fill="url(#box)" opacity=".42" transform="rotate(9 -45 -172)"/></g>
+  <g class="lr"><ellipse cx="45" cy="-172" rx="24" ry="50" fill="url(#box)" opacity=".42" transform="rotate(-9 45 -172)"/></g>
+  ${both(`<path d="M39 -216C50 -188 54.500 -150 57 -104" stroke="url(#crd)" stroke-width="7" filter="url(#b1)"/><path d="M43 -216C54 -188 58.500 -150 61 -104" stroke="url(#cre)" stroke-width="2.6" opacity=".55" filter="url(#b1)"/><path d="M43 -216C54 -188 58.500 -150 61 -104" stroke="url(#cre)" stroke-width=".8"/><path d="M12 -216C16 -180 22 -146 27 -112" stroke="${P.w}" stroke-width="4" opacity=".13" filter="url(#b1)"/>`)}
+  <path d="M-56 -206.500C-40 -216 40 -216 56 -206.500" stroke="${P.w}" stroke-width="1" opacity=".6"/>
+</g></g>
+<g id="bay" opacity="0"><path d="${S.hood}" fill="url(#by)"/><g clip-path="url(#c-hood)" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M-84 -208H84" stroke="#343D42" stroke-width="11"/><path d="M-60 -206H60" stroke="#505F66" stroke-width="1.4"/><path d="M-84 -113C-50 -121 50 -121 84 -113" stroke="#282F33" stroke-width="9" fill="none"/>
+  <path d="M-76 -200V-112M78 -200V-112" stroke="#2C3539" stroke-width="13"/><path d="M-69.500 -190V-112M71.500 -190V-112" stroke="#455259" stroke-width=".8"/>
+  ${[-64, 64].map(x => `<circle cx="${x}" cy="-129" r="14" fill="#323B40" stroke="#4E5C63"/><circle cx="${x}" cy="-129" r="7.500" fill="#181D1F" stroke="#61737C"/><circle cx="${x}" cy="-129" r="2.600" fill="#6F838E"/>`).join("")}
+  <path d="M-46 -172C-60 -172 -64 -180 -64 -194" stroke="#0F1214" stroke-width="15" fill="none"/><path d="M-46 -172C-60 -172 -64 -180 -64 -194" stroke="#374147" stroke-width="11" fill="none"/><path d="M-46 -172C-60 -172 -64 -180 -64 -194" stroke="#5C6D75" stroke-width="11" stroke-dasharray="1 3.500" stroke-linecap="butt" fill="none"/>
+  <path d="M22 -186C30 -192 36 -194 46 -198M22 -146C32 -138 34 -132 46 -129M-36 -134C-38 -126 -42 -122 -50 -122" stroke="#0B0D0E" stroke-width="6" fill="none"/><path d="M22 -187C30 -193 36 -195 46 -199M22 -147C32 -139 34 -133 46 -130M-36 -135C-38 -127 -42 -123 -50 -123" stroke="#404C52" stroke-width="1.500" fill="none"/>
+  <rect x="-47" y="-191" width="70" height="60" rx="8" fill="#090A0B" opacity=".8" transform="translate(2 3)"/><rect x="-47" y="-191" width="70" height="60" rx="8" fill="url(#ec)"/><rect x="-41" y="-185" width="58" height="48" rx="5" fill="#21272A" stroke="#61737C" stroke-width=".7"/>
+  ${[0, 1, 2, 3].map(i => `<rect x="${-37 + i * 13.200}" y="-181" width="10.500" height="20" rx="3" fill="url(#rb)"/>`).join("")}
+  <path d="M-37 -155.500H-22M-2 -155.500H13M-37 -150H-24M0 -150H13M-37 -144.500H-22M-2 -144.500H13" stroke="#445057" stroke-width="1.600"/><circle cx="-12" cy="-149" r="9" fill="#101315" stroke="#5B6C75"/><circle cx="-12" cy="-149" r="6.500" fill="#2F383C"/>
+  <rect x="35" y="-184" width="36" height="40" rx="4" fill="#090A0B" opacity=".8" transform="translate(2 3)"/><rect x="35" y="-184" width="36" height="40" rx="4" fill="url(#ec)"/><rect x="38" y="-176" width="30" height="29" rx="2" fill="#1E2326"/><circle cx="43.500" cy="-179.500" r="2.800" fill="#c2382d"/><circle cx="62.500" cy="-179.500" r="2.800" fill="#0F1213" stroke="#728792" stroke-width=".7"/><path d="M42 -170H64M42 -165H58" stroke="#4C5A61" stroke-width="1.300"/>
+</g></g>
+${both(`<path d="${S.lamp}" fill="#0D1011"/><path d="${S.lamp}" fill="url(#lm)"/><circle cx="74.500" cy="-197" r="3.600" fill="#0F1214" stroke="#ACCCDC" stroke-width=".7"/><circle cx="73.800" cy="-197.800" r="1.500" fill="#eafff8"/><circle cx="83" cy="-185" r="3.300" fill="#0F1214" stroke="#ACCCDC" stroke-width=".7"/><circle cx="82.400" cy="-185.800" r="1.400" fill="#eafff8"/>${dark ? `<path d="M60 -208.800C73 -206.500 84 -198 89.500 -183C92 -175 93.200 -165 93.200 -154" fill="none" stroke="#dffcf1" stroke-width="7" opacity=".6" filter="url(#b3)"/>` : ""}<path d="M60 -208.800C73 -206.500 84 -198 89.500 -183C92 -175 93.200 -165 93.200 -154" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`)}
+${both(`<path d="${S.tail}" fill="#3a0a09"/><path d="M0 215.5C32 215.5 61 213 77.5 205C85 201 89.5 192 91.6 183" fill="none" stroke="url(#tl)" stroke-width="3.4"/><path d="M0 214.8C32 214.8 61 212 77 204.3" fill="none" stroke="#ffb3a8" stroke-width=".8" opacity=".9"/>`)}
+<path d="M-67 197C-45 205.5 45 205.5 67 197" fill="none" stroke="#1F0A02" opacity=".6"/>
+<path d="M-60 229C-40 231.5 40 231.5 60 229" fill="none" stroke="#080A0B" stroke-width="2.4" opacity=".75"/>
+<path d="${S.cowl}" fill="#0D1011"/><path d="M-60 -101.5C-40 -107 40 -107 60 -101.5" stroke="#30393D" fill="none" stroke-dasharray="1.5 1.8"/>
+${both(`<path d="M80 -90C75 -70 68.5 -50 64 -33C68 -14 71 16 71 48C71 92 68 124 63 154" fill="none" stroke="#11181B" stroke-width="6"/><path d="M78.500 -88C73.500 -68 67.500 -49 63 -33" fill="none" stroke="${P.w}" stroke-width=".8" opacity=".45"/><path d="${S.side}" fill="#070809"/><path d="${S.side}" fill="url(#gs)" transform="translate(1.2 .3) scale(.985)"/><path d="M71.5 27H86V35H71.5ZM70.5 106L83 100 82.5 106 70 113Z" fill="#08090A"/><path d="M83.8 -78C86 -50 86.7 -18 86.7 24C86.7 70 83.2 112 76.6 148" fill="none" stroke="#AAC9D9" opacity=".8"/>`)}
+<g fill="none" stroke-linecap="round">${["ll", "lr"].map((k, i) => `<g class="${k}"><path transform="scale(${i ? 1 : -1} 1)" d="M82.5 -70C84 -40 84 -8 84 22M84 40C83.6 64 82.5 82 81 98" stroke="#fff" stroke-width="2.6" opacity=".45" filter="url(#b1)"/></g>`).join("")}</g>
+<path d="${S.shield}" fill="#08090A"/>
+<g clip-path="url(#c-shield)">
+  <path d="${S.shield}" fill="url(#gw)"/>
+  <path d="M-80 -86C-50 -99 50 -99 80 -86L76 -68C40 -78 -40 -78 -76 -68Z" fill="#2E363A"/><path d="M-76 -68C-40 -78 40 -78 76 -68L74 -62C40 -72 -40 -72 -74 -62Z" fill="#15191B"/>
+  <ellipse cx="33" cy="-60" rx="15" ry="6.5" fill="none" stroke="#526269" stroke-width="2.6"/><rect x="-9" y="-76" width="18" height="7" rx="2" fill="#4D5B63" opacity=".55"/>
+  ${seat(-33, -34, 18)}${seat(33, -34, 18)}
+  <rect x="-13" y="-48" width="26" height="5" rx="2.5" fill="#0C0E0F"/>
+  <path d="${S.shield}" fill="${P.gl}" opacity=".22"/>
+  <g class="sky"><rect x="-200" y="-200" width="400" height="260" fill="url(#sk)"/></g>
+</g>
+<path d="M-77 -87C-59 -100 -30 -106.5 0 -106.5S59 -100 77 -87" fill="none" stroke="#BCDFF0" stroke-width=".7" opacity=".5"/>
+<g id="wipers" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 -97C-30 -99 -8 -96 14 -88M8 -101C30 -101 52 -96 70 -84" stroke="#000" stroke-width="3.4" opacity=".4" transform="translate(1 2)"/><path d="M-52 -97C-30 -99 -8 -96 14 -88M8 -101C30 -101 52 -96 70 -84" stroke="#0C0E0F" stroke-width="2.6"/><path d="M-52 -98C-30 -100 -8 -97 14 -89M8 -102C30 -102 52 -97 70 -85" stroke="#849CA8" stroke-width=".7"/></g>
+<path d="${S.roof}" fill="#1F0A02" opacity=".6" filter="url(#b1)"/>
+<path d="${S.roof}" fill="url(#pr)"/>
+<g clip-path="url(#c-roof)">
+  ${both(`<path d="M60 -30C64 -10 65 14 65 48C65 90 62 122 58 152" fill="none" stroke="#1F0A02" stroke-width="1.3" opacity=".6"/>`)}
+  <path d="M-60 150C-40 157 40 157 60 150L58 138C36 142 -36 142 -58 138Z" fill="#0B1012" opacity=".7"/><path d="M-58 138C-36 142 36 142 58 138" fill="none" stroke="${P.w}" stroke-width=".9" opacity=".7"/>
+  <rect x="-13" y="153.5" width="26" height="3" rx="1.5" fill="#b3261e"/>
+  <g class="ll"><rect x="-70" y="-42" width="140" height="180" fill="url(#rl)" opacity=".5"/></g><g class="lr"><rect x="-70" y="-42" width="140" height="180" fill="url(#rr)" opacity=".5"/></g>
+</g>
+<path d="${S.pano}" fill="#08090A"/>
+<g clip-path="url(#c-pano)">
+  <path d="${S.pano}" fill="${P.gm}"/>
+  ${seat(-30, 0, 20)}${seat(30, 0, 20)}
+  <rect x="-5" y="-20" width="10" height="46" rx="4" fill="#2E373B"/><rect x="-50" y="46" width="100" height="34" rx="9" fill="#353F44"/><path d="M-17 48V78M17 48V78" stroke="#252C2F" stroke-width="1.6"/><rect x="-51" y="74" width="102" height="14" rx="7" fill="#293034"/>
+  <path d="${S.pano}" fill="${P.gl}" opacity=".46"/>
+  <g class="sky2"><rect x="-240" y="-200" width="480" height="440" fill="url(#sp)"/></g>
+</g>
+<path d="${S.pano}" fill="none" stroke="#000" stroke-width="1.6" opacity=".7"/>
+<path d="M-3.2 133C-3 122 -1.2 113 0 110C1.2 113 3 122 3.2 133Z" fill="#0B1012"/><path d="M0 110V132" stroke="${P.w}" stroke-width=".8" opacity=".8"/>
+<path d="${S.rear}" fill="#08090A"/><g clip-path="url(#c-rear)"><path d="${S.rear}" fill="url(#gr)"/><path d="M-60 170H60M-62 176H62M-64 182H64M-64 188H64" stroke="#000" stroke-width=".5" opacity=".5"/><g class="lb"><ellipse cx="0" cy="186" rx="60" ry="12" fill="url(#box)" opacity=".6"/></g><g class="sky3"><path d="M-80 150L-30 150 -50 205 -90 205ZM-20 150L-8 150 -28 205 -42 205Z" fill="#fff" opacity=".16"/></g></g>
+<ellipse cx="-91.5" cy="117" rx="3" ry="6" fill="none" stroke="#1F0A02" stroke-width="1" opacity=".7"/>
+<g id="warm"></g>
+<g id="xray" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g data-part="engine"><rect x="-47" y="-191" width="70" height="60" rx="8" class="tint"/><circle cx="-12" cy="-149" r="9"/><path d="M-12 -155c3.200 3.900 4.600 5.900 4.600 8a4.600 4.600 0 0 1-9.200 0c0-2.100 1.400-4.100 4.600-8Z" class="fill" stroke="none"/></g>
+  <g data-part="battery"><rect x="35" y="-184" width="36" height="40" rx="4" class="tint"/><path d="M43 -154h7M46.500 -157.500v7M57 -154h7"/></g>
+  <g data-part="tire">${both(tread(88, -158) + tread(88, 144))}</g>
+  <g data-part="wiper"><path d="M-52 -97C-30 -99 -8 -96 14 -88M8 -101C30 -101 52 -96 70 -84" stroke-width="3"/><path d="M14 -88C8 -62 -16 -46 -44 -46M70 -84C62 -64 46 -50 22 -46" stroke-width="1" stroke-dasharray="3 4"/></g>
+  <g data-part="cabin"><rect x="-58" y="-84" width="46" height="28" rx="3" fill="#262D31"/><path d="M-54 -60l4 -20 4 20 4 -20 4 20 4 -20 4 20 4 -20 4 20 4 -20 4 20"/><path d="M-50 -50v7M-35 -50v7M-20 -50v7"/></g>
+</g>`;
+
+
+const V = { sheet: 0, zoom: 0, angle: 0, arc: 0, labels: 1 };
+const T = { ...V }, vel = {}, held = new Set();
+const K = { sheet: [340, 33], zoom: [300, 29], angle: [190, 21], arc: [130, 19], labels: [420, 41] };
+const items = D.maintenance.map(m => ({ ...m }));
+let raf = 0, last = 0, sel = null, W = 412, H = 915, pick = false, opened = null;
+const geo = {
+  engine: { at: [-8, -160], s: 1.95, side: "l", dot: [-15, -168], ly: -168 },
+  cabin: { at: [-22, -72], s: 2.1, side: "l", dot: [-38, -72], ly: -62 },
+  battery: { at: [32, -162], s: 2.1, side: "r", dot: [52, -164], ly: -168 },
+  wiper: { at: [4, -80], s: 1.8, side: "r", dot: [62, -90], ly: -90 },
+  tire: { at: [72, 140], s: 2.2, side: "r", dot: [98, 144], ly: 144 }
+};
+const verbs = { engine: "オイル交換を記録する", tire: "空気圧の点検を記録する" };
+const verb = m => verbs[m.part] || (geo[m.part] ? `${m.name}交換を記録する` : `${m.name}を記録する`);
+const pace = D.maintenance.find(m => m.leftKm && m.leftDays), perDay = pace.leftKm / pace.leftDays;
+const days = m => m.done ? 1e6 : m.leftDays ?? (m.leftKm !== undefined ? m.leftKm / perDay : 1e5);
+const near = () => [...items].sort((a, b) => days(a) - days(b));
+const left = m => m.leftKm !== undefined ? [fmt(m.leftKm), "km"] : m.leftDays !== undefined ? [fmt(m.leftDays), "日"] : null;
+const value = m => { const l = left(m); return m.done ? "今日記録" : l ? `あと<span class="num">${l[0]}</span>${l[1]}` : "記録なし"; };
+const icons = { warn: '<path d="M12 3.6 21.4 20H2.6Z"/><path d="M12 10v4.6M12 17.2v.1"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', none: '<circle cx="12" cy="12" r="7"/>', pick: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.500v7M8.500 12h7"/>', go: '<path d="M9.500 5.500 16 12l-6.500 6.500"/>', down: '<path d="M6 9l6 6 6-6"/>' };
+const icon = (k, c = "") => `<svg class="icon ${c}" viewBox="0 0 24 24">${icons[k]}</svg>`;
+const L = {};
+const measure = () => {
+  W = app.clientWidth; H = app.clientHeight;
+  L.peek = H - Math.min(196, H * .215); L.open = 108; L.main = L.peek - 74;
+  const a = 104, b = L.main - 12;
+  L.s = Math.min((b - a) / 486, (W / 2 - 119) / 102); L.cy = (a + b) / 2; L.cx = W / 2;
+  L.ly = Math.min(296, H * .325); L.r = Math.min(156, H * .17, W / 2 - 46);
+  $("#main").style.top = L.main + "px"; $("#panel").style.height = H - L.open + "px"; $("#info").style.top = L.ly + L.r + 22 + "px";
+  Object.assign($("#grab").style, { left: L.cx - 92 + "px", width: "184px", top: L.cy - 225 * L.s + "px", height: 450 * L.s + "px" });
+};
+const drawCalls = () => {
+  let lines = "", html = "";
+  items.filter(m => geo[m.part]).forEach(m => {
+    const g = geo[m.part], soon = m.state === "soon", x = g.side === "l" ? -1 : 1;
+    const y = L.cy + g.ly * L.s, dx = L.cx + g.dot[0] * L.s, dy = L.cy + g.dot[1] * L.s, edge = L.cx + x * 97 * L.s, far = x < 0 ? 14 : W - 14;
+    html += `<button class="call ${g.side} ${soon ? "soon" : ""}" data-p="${m.part}" style="top:${y - 30}px;${x < 0 ? "left" : "right"}:14px"><span class="n">${m.name.replace("フィルター", "<br>フィルター")}</span><span class="v">${value(m)}</span></button>`;
+    const c = soon ? "var(--warn)" : "var(--lead)", on = soon ? "#FFC271" : "#FFF3EA", w = soon ? 1.8 : 1, out = m.part === "tire", knee = dx + x * Math.abs(y - dy);
+    lines += `<path d="M${far} ${y}H${out ? dx + 5 : edge}" stroke="${c}" stroke-width="${w}" fill="none"/>${out ? "" : `<path d="M${edge} ${y}H${knee}L${dx} ${dy}" stroke="${on}" stroke-width="${w}" fill="none" opacity="${soon ? 1 : .8}"/>`}<circle cx="${dx}" cy="${dy}" r="${soon ? 5.5 : 3.2}" fill="${on}" stroke="#3F1807" stroke-width="${soon ? 2 : 1.2}"/>`;
+  });
+  $("#calls").innerHTML = html; $("#leads").innerHTML = lines;
+  $$(".call").forEach(b => b.onclick = () => focusOn(items.find(m => m.part === b.dataset.p)));
+  const soon = p => items.some(m => m.part === p && m.state === "soon"), rim = `d="M101.2 -184V-134M101.700 118V170" fill="none" stroke-linecap="round"`;
+  $("#warm").innerHTML = (soon("engine") ? `<ellipse cx="-15" cy="-166" rx="44" ry="40" fill="url(#glo)" opacity=".75" style="mix-blend-mode:screen"/>` : "") + (soon("tire") ? both(`<path ${rim} stroke="#FF9A2E" stroke-width="10" opacity=".7" filter="url(#b3)"/><path ${rim} stroke="#FFB04D" stroke-width="2.4"/>`) : "");
+};
+const drawList = () => {
+  const n = near();
+  $("#title").textContent = pick ? "記録する項目を選ぶ" : "時期の近い順";
+  $("#list").innerHTML = n.map(m => {
+    const i = items.indexOf(m), soon = m.state === "soon", here = geo[m.part], k = pick ? "pick" : m.done ? "ok" : soon ? "warn" : left(m) ? "ok" : "none", open = !pick && opened === m && !here;
+    return `<button class="row ${soon ? "soon" : ""}" data-i="${i}" ${here || pick ? "" : `aria-expanded="${open}"`}>${icon(k)}<b>${safe(m.name).replace("フィルター", "<wbr>フィルター")}</b><span class="v">${value(m)}</span>${pick ? "<span></span>" : icon(here ? "go" : "down", "go")}${left(m) || m.done ? `<span class="bar"><i style="width:${m.ratio * 100}%"></i></span>` : ""}</button>${open ? `<div class="open"><button data-r="${i}">${safe(verb(m))}</button></div>` : ""}`;
+  }).join("") + (pick ? "" : `<form class="add"><label for="newName">新しい項目の名前</label><div><input id="newName" maxlength="20" autocomplete="off"><button>項目を足す</button></div><p role="status"></p></form>`);
+  $$(".row").forEach(b => b.onclick = () => {
+    const m = items[+b.dataset.i];
+    if (pick) { record(m); setSheet(false); return; }
+    if (geo[m.part]) return focusOn(m);
+    opened = opened === m ? null : m; drawList();
+    if (!T.sheet) setSheet(true);
+    $(`.row[data-i="${b.dataset.i}"]`).focus({ preventScroll: true });
+  });
+  $$("[data-r]").forEach(b => b.onclick = () => { opened = null; record(items[+b.dataset.r]); });
+  const f = $(".add");
+  if (f) f.onsubmit = e => {
+    e.preventDefault(); const name = $("#newName").value.trim(), say = t => $(".add p").textContent = t;
+    if (!name) return say("項目の名前を入れてください（例：洗車）");
+    if (items.some(m => m.name === name)) return say("同じ名前の項目があります");
+    items.push({ name, ratio: 0, state: "ok" }); drawList(); say(`${name}を足しました`);
+  };
+};
+const A0 = -2.35, A1 = 2.35;
+const arcPath = (r, a0, a1) => { const p = a => `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`; return `M${p(a0)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)}`; };
+const drawLens = () => {
+  const r = L.r + 12; let t = "";
+  for (let i = 0; i <= 40; i++) { const a = A0 + (A1 - A0) * i / 40, k = i % 10 ? 5 : 10, p = d => `${(Math.sin(a) * d).toFixed(2)} ${(-Math.cos(a) * d).toFixed(2)}`; t += `M${p(r + 8)}L${p(r + 8 + k)}`; }
+  $("#lens").innerHTML = `<defs><radialGradient id="lg" gradientUnits="userSpaceOnUse" cx="${L.cx}" cy="${L.ly}" r="${L.r + 1}"><stop offset=".86" stop-color="#0B1012" stop-opacity="0"/><stop offset=".993" stop-color="#0B1012" stop-opacity=".32"/><stop offset=".994" stop-color="var(--mist)"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#lg)"/><g id="ring"><path d="${t}" stroke="var(--lead)" stroke-width="1.200"/><path d="${arcPath(r, A0, A1)}" stroke="var(--line)" stroke-width="7" stroke-linecap="round" fill="none"/><path id="arc" stroke-width="7" stroke-linecap="round" fill="none"/></g>`;
+};
+const drawInfo = () => {
+  const m = sel, soon = m.state === "soon", l = left(m);
+  $("#info").className = "info" + (soon ? " soon" : "");
+  $("#info").innerHTML = `<h2>${m.name}</h2><p class="big">${m.done ? `<span style="font-size:32px;line-height:57px">記録しました</span>` : `あと<span class="num">${l[0]}</span>${l[1]}`}</p><p class="st">${icon(soon ? "warn" : "ok")}${m.done ? "次の時期を数え直します" : soon ? (l[1] === "km" ? `時期が近いです。日数では約 ${m.leftDays} 日` : "時期が近いです") : "まだ余裕があります"}</p>`;
+  const c = soon ? "#FFC271" : "#FFE3D1";
+  $$("#xray>g").forEach(g => {
+    const on = g.dataset.part === m.part; g.style.display = on ? "" : "none";
+    if (!on) return;
+    g.setAttribute("stroke", c); g.setAttribute("stroke-width", 1.8);
+    g.querySelectorAll(".fill").forEach(f => f.setAttribute("fill", c));
+    g.querySelectorAll(".tint").forEach(f => { f.setAttribute("fill", c); f.setAttribute("fill-opacity", .2); });
+    g.style.filter = `drop-shadow(0 0 3px ${soon ? "#FF9A2E" : "#F0925F"})`;
+  });
+  $("#arc").setAttribute("stroke", soon ? "var(--warn)" : "var(--copper)");
+};
+const label = () => { $("#main").textContent = T.zoom ? (sel.done ? "車全体に戻る" : verb(sel)) : "整備を記録する"; $("#back").setAttribute("aria-label", T.zoom ? "車全体に戻る" : "ホームに戻る"); const b = $("#toggle"); b.setAttribute("aria-label", T.sheet ? "一覧を閉じる" : "一覧を開く"); b.setAttribute("aria-expanded", !!T.sheet); };
+const groups = {};
+["ll", "lr", "lf", "lb", "sl", "sr", "sky", "sky2", "sky3"].forEach(k => groups[k] = $$("#car ." + k));
+const glow = (k, o) => groups[k].forEach(e => e.setAttribute("opacity", clamp(o).toFixed(3)));
+const slide = (k, x, y) => groups[k].forEach(e => e.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`));
+const show = (sel, o) => { const e = $(sel).style; e.opacity = o; e.visibility = o < .01 ? "hidden" : "visible"; };
+const render = () => {
+  const sh = clamp(V.sheet, -.1, 1.04), t = clamp(sh), z = clamp(V.zoom, 0, 1.08), g = sel && geo[sel.part], part = g ? sel.part : "";
+  let s = L.s * mix(1, .83, Math.abs(Math.sin(V.angle * Math.PI / 180))), x = L.cx, y = L.cy;
+  if (g) { const zs = g.s * L.r / 156; x = mix(x, L.cx - g.at[0] * zs, z); y = mix(y, L.ly - g.at[1] * zs, z); s = mix(s, zs, z); }
+  $("#car").style.transform = `translate(${x}px,${y}px) rotate(${V.angle}deg) scale(${s / 2}) translate(-270px,-560px)`;
+  const r = V.angle * Math.PI / 180, lx = -.58 * Math.cos(r) - .81 * Math.sin(r), ly = .58 * Math.sin(r) - .81 * Math.cos(r);
+  glow("ll", .12 + 1.5 * Math.max(0, -lx)); glow("lr", .12 + 1.5 * Math.max(0, lx)); glow("lf", .15 + Math.max(0, -ly)); glow("lb", .15 + 1.1 * Math.max(0, ly));
+  glow("sl", .1 + 1.5 * Math.max(0, lx)); glow("sr", .1 + 1.5 * Math.max(0, -lx));
+  slide("sky", (lx + .58) * 70, (ly + .81) * 30); slide("sky2", (lx + .58) * 80, (ly + .81) * 60); slide("sky3", (lx + .58) * 60, 0);
+  $("#shadow").setAttribute("transform", `translate(${-lx * 15} ${-ly * 17})`);
+  const lab = clamp(V.labels) * clamp(1.2 - Math.abs(V.angle) / 10) * clamp(1 - t * 4) * clamp(1 - z * 3);
+  show("#calls", lab); show("#leads", lab);
+  $("#grab").style.pointerEvents = t > .05 || z > .05 ? "none" : "auto";
+  $("#bay").setAttribute("opacity", part === "engine" || part === "battery" ? clamp(z) * .96 : 0);
+  $("#xray").setAttribute("opacity", part ? clamp(z * 1.4 - .3) : 0);
+  $("#warm").setAttribute("opacity", clamp(1 - z * 1.5));
+  show("#detail", z < .01 ? 0 : clamp(z * 1.6 - .4));
+  $("#ring").setAttribute("transform", `translate(${L.cx} ${L.ly}) rotate(${(1 - z) * -70}) scale(${mix(1.5, 1, z)})`);
+  if (part) $("#arc").setAttribute("d", arcPath(L.r + 12, A0, A0 + (A1 - A0) * clamp(V.arc, .004, 1)));
+  $("#info").style.transform = `translateY(${(1 - z) * 26}px)`;
+  show("#main", clamp(1 - t * 3));
+  $("#panel").style.transform = `translateY(${mix(L.peek, L.open, sh)}px)`;
+  $("#chev").setAttribute("transform", `rotate(${180 * t} 12 12)`);
+};
+const frame = now => {
+  const dt = Math.min(.034, (now - last) / 1000 || .016); last = now; let live = held.size > 0;
+  for (const k in T) {
+    if (held.has(k)) continue;
+    const [st, da] = K[k], h = dt / 4; let v = vel[k] || 0;
+    for (let i = 0; i < 4; i++) { v += (st * (T[k] - V[k]) - da * v) * h; V[k] += v * h; }
+    vel[k] = v;
+    const eps = k === "angle" ? .05 : .0008;
+    if (Math.abs(T[k] - V[k]) < eps && Math.abs(v) < eps * 10) { V[k] = T[k]; vel[k] = 0; } else live = true;
+  }
+  render();
+  if (live) raf = requestAnimationFrame(frame);
+  else { raf = 0; app.classList.remove("moving"); }
+};
+const go = (o = {}) => {
+  Object.assign(T, o); label();
+  if (calm) for (const k in o) if (!held.has(k)) V[k] = T[k];
+  if (!raf) { last = performance.now(); app.classList.add("moving"); raf = requestAnimationFrame(frame); }
+};
+const unfocus = () => go({ zoom: 0 });
+const setSheet = (on, choose = false) => { if (pick !== choose || !on) { pick = on && choose; if (!on) opened = null; drawList(); } $("#list").scrollTop = 0; go({ sheet: on ? 1 : 0, zoom: 0, angle: 0, labels: 1 }); };
+const focusOn = m => { sel = m; drawInfo(); V.arc = 0; vel.arc = 0; if (T.sheet) setSheet(false); go({ zoom: 1, sheet: 0, angle: 0, arc: m.ratio, labels: 1 }); };
+const refresh = () => { drawCalls(); drawList(); if (sel) drawInfo(); label(); };
+const toast = (text, undo) => {
+  const el = $("#toast"); el.innerHTML = `${safe(text)}<button>元に戻す</button>`; el.style.visibility = "visible";
+  el.getAnimations().forEach(a => a.cancel());
+  el.animate([{ transform: "translateY(-110px)" }, { transform: "none" }], { duration: calm ? 1 : 400, easing: "cubic-bezier(.05,.7,.1,1)" });
+  const hold = el.animate([{ opacity: 1 }, { opacity: 1, offset: .97 }, { opacity: 0 }], { duration: 6000 });
+  const end = () => { hold.cancel(); el.style.visibility = "hidden"; };
+  hold.onfinish = end; el.querySelector("button").onclick = () => { end(); undo(); };
+};
+const record = m => {
+  const keep = { ...m };
+  Object.assign(m, { done: true, state: "ok", ratio: 1 }); refresh();
+  if (sel === m) go({ arc: 1 });
+  toast(`${m.name}を記録しました`, () => { delete m.done; Object.assign(m, keep); refresh(); if (sel === m) go({ arc: m.ratio }); });
+};
+$("#main").onclick = () => { if (!T.zoom) return setSheet(true, true); if (sel.done) return unfocus(); record(sel); };
+$("#toggle").onclick = () => setSheet(!T.sheet);
+const back = () => { if (T.zoom) unfocus(); else if (T.sheet) setSheet(false); else location.href = `../a/index.html?theme=${theme}&screen=home`; };
+$("#back").onclick = back;
+addEventListener("keydown", e => { if (e.key === "Escape" && (T.zoom || T.sheet)) back(); });
+const grab = $("#grab");
+let g0 = null;
+grab.onpointerdown = e => { grab.setPointerCapture(e.pointerId); g0 = { x: e.clientX, a: V.angle, moved: 0 }; };
+grab.onpointermove = e => {
+  if (!g0) return;
+  const dx = e.clientX - g0.x; g0.moved = Math.max(g0.moved, Math.abs(dx));
+  if (g0.moved < 5) return;
+  held.add("angle"); V.angle = g0.a + dx * .62; go({ labels: 0 });
+};
+grab.onpointerup = grab.onpointercancel = e => {
+  if (!g0) return;
+  const tap = g0.moved < 5; g0 = null; held.delete("angle");
+  if (tap && e.type === "pointerup") {
+    const b = app.getBoundingClientRect(), x = (e.clientX - b.left - L.cx) / L.s, y = (e.clientY - b.top - L.cy) / L.s;
+    const far = p => p === "tire" ? Math.min(...[-158, 144].map(v => Math.hypot(Math.abs(x) - 88, y - v))) : Math.hypot(x - geo[p].dot[0], y - geo[p].dot[1]);
+    const m = items.filter(m => geo[m.part]).sort((a, c) => far(a.part) - far(c.part))[0];
+    if (far(m.part) < 60) focusOn(m);
+    return;
+  }
+  V.angle -= Math.round(V.angle / 360) * 360; go({ angle: 0, labels: 1 });
+};
+const grip = $("#grip");
+let s0 = null;
+grip.onpointerdown = e => {
+  if (e.target.closest("button")) return;
+  grip.setPointerCapture(e.pointerId); s0 = { y: e.clientY, v: V.sheet, ly: e.clientY, lt: e.timeStamp, sp: 0, moved: 0 };
+  held.add("sheet"); go(T.zoom ? { zoom: 0 } : {});
+};
+grip.onpointermove = e => {
+  if (!s0) return;
+  const run = L.peek - L.open; let v = s0.v - (e.clientY - s0.y) / run;
+  if (v > 1) v = 1 + (v - 1) * .22; if (v < 0) v *= .22;
+  V.sheet = v; s0.moved = Math.max(s0.moved, Math.abs(e.clientY - s0.y));
+  const dt = e.timeStamp - s0.lt; if (dt > 0) s0.sp = mix(s0.sp, -(e.clientY - s0.ly) / run / dt * 1000, .6);
+  s0.ly = e.clientY; s0.lt = e.timeStamp;
+};
+grip.onpointerup = grip.onpointercancel = () => {
+  if (!s0) return;
+  held.delete("sheet"); vel.sheet = s0.sp;
+  const open = s0.moved < 6 ? !T.sheet : V.sheet + s0.sp * .18 > .5; s0 = null; setSheet(open);
+};
+const layout = () => { measure(); drawLens(); drawCalls(); if (sel) drawInfo(); render(); };
+drawList(); layout(); label();
+const first = items.find(m => m.part === q.get("part"));
+if (first && geo[first.part]) { sel = first; drawInfo(); Object.assign(T, { zoom: 1, arc: first.ratio }); }
+else if (first) { opened = first; drawList(); T.sheet = 1; }
+if (q.get("list")) T.sheet = 1;
+Object.assign(V, T); label(); render();
+addEventListener("resize", layout);
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>走った空 書体の候補</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&family=Zen+Maru+Gothic:wght@500;700&family=Kiwi+Maru:wght@400;500&family=Josefin+Sans:wght@300;400&family=M+PLUS+Rounded+1c:wght@500;700&family=Barlow+Semi+Condensed:wght@300;400;500&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+body{max-width:412px;margin:0 auto;background:#FFFDF9;color:#1D2A3A;font:500 16px/1.65 "Zen Maru Gothic",sans-serif}
+section{padding-bottom:30px}
+header{padding:26px 24px 12px}
+header h2{font-size:18px;line-height:1.4;font-weight:700}
+header p{font-size:14px;color:#4F5C6C;line-height:1.6}
+.sky{padding:22px 24px 46px;color:#fff;background:linear-gradient(#293968,#4A5488 72%,#AE7F9C 92%,#F0A883)}
+.sky h1{font-size:19px;line-height:1.4}
+.big{display:flex;align-items:baseline;gap:6px;line-height:1.05;margin-top:4px}
+.big b{font-size:72px;font-weight:300;letter-spacing:-.03em}
+.big span{font-size:22px}
+.body{padding:18px 24px 0}
+.nums{display:grid;grid-template-columns:1.2fr 1fr;gap:10px 18px;margin:16px 0 18px}
+dt{font-size:14px;color:#4F5C6C}
+dd{font-size:27px;line-height:1.25}
+dd small{font-size:16px;margin-left:4px;color:#4F5C6C}
+.row{display:flex;gap:12px;align-items:center}
+button{height:56px;padding:0 30px;border:0;border-radius:28px;background:#B4232F;color:#fff;font:inherit;font-weight:700;font-size:17px}
+.n{font-variant-numeric:tabular-nums}
+.f1{font-family:"Zen Maru Gothic",sans-serif}.f1 .n{font-family:Outfit,"Zen Maru Gothic",sans-serif;font-weight:400}.f1 .big b{font-weight:300}
+.f2{font-family:"Kiwi Maru",serif}.f2 .n{font-family:"Josefin Sans","Kiwi Maru",sans-serif;font-weight:400}.f2 .big b{font-weight:300}
+.f3{font-family:"M PLUS Rounded 1c",sans-serif}.f3 .n{font-family:"Barlow Semi Condensed","M PLUS Rounded 1c",sans-serif;font-weight:400}.f3 .big b{font-weight:300}
+.f2 h1,.f2 h2,.f2 button{font-weight:500}
+</style>
+</head>
+<body>
+<script src="../data.js"></script>
+<script>
+const D = window.DATA, t = D.trips[0], f = v => v.toLocaleString("ja-JP");
+const sets = [
+  ["f1", "Zen Maru Gothic と Outfit", "道の曲線のような丸みを、読みやすい形で。"],
+  ["f2", "Kiwi Maru と Josefin Sans", "古いドライブ地図の、手描きの字の味わい。"],
+  ["f3", "M PLUS Rounded 1c と Barlow Semi Condensed", "道路の案内板のように幅の狭い数字。"]
+];
+document.body.insertAdjacentHTML("beforeend", sets.map(([c, name, why], i) => `<section class="${c}"><header><h2>${i + 1}　${name}</h2><p>${why}</p></header>
+<div class="sky"><h1>${t.day} <span class="n">${t.end}</span> に帰宅</h1><div class="big n"><b>${t.km}</b><span>km</span><span style="margin-left:12px">${t.min}分</span></div></div>
+<div class="body"><p>${t.from}から${t.to}まで走りました。メーターの数字と見比べて、合っていれば給油を保存してください。</p>
+<dl class="nums"><div><dt>総走行距離（推定）</dt><dd class="n">${f(D.car.odometerKm)}<small>km</small></dd></div><div><dt>燃費</dt><dd class="n">${D.car.fuelEconomy}<small>km/L</small></dd></div><div><dt>給油の金額</dt><dd class="n">${f(D.receipt.yen)}<small>円</small></dd></div><div><dt>エンジンオイル</dt><dd class="n">${D.maintenance[1].leftKm}<small>km</small></dd></div></dl>
+<button>給油を撮る</button></div></section>`).join(""));
+</script>
+</body>
+</html>
