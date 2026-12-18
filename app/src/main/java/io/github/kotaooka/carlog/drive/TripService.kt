@@ -36,6 +36,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.Locale
 
+data class LiveTrip(val startedAtMs: Long, val meters: Double)
+
 class TripService : LifecycleService() {
     private val store: DriveStore get() = (application as CarLogApp).drive
     private val lock = Mutex()
@@ -117,6 +119,7 @@ class TripService : LifecycleService() {
     }
 
     private fun leave() {
+        _live.value = null
         stopListening()
         _recording.value = false
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -124,6 +127,7 @@ class TripService : LifecycleService() {
     }
 
     private fun listen() {
+        _live.value = LiveTrip(startedAt, distance.meters)
         val manager = getSystemService(LocationManager::class.java)
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
             LocationManager.GPS_PROVIDER !in manager.allProviders
@@ -176,6 +180,7 @@ class TripService : LifecycleService() {
                 if (distance.add(fix)) {
                     lastMoveAt = System.currentTimeMillis()
                     store.addPoint(id, fix, distance.meters)
+                    _live.value = LiveTrip(startedAt, distance.meters)
                 }
             }
         }
@@ -218,6 +223,7 @@ class TripService : LifecycleService() {
 
     override fun onDestroy() {
         stopListening()
+        _live.value = null
         _recording.value = false
         super.onDestroy()
     }
@@ -230,6 +236,8 @@ class TripService : LifecycleService() {
         private const val ACTION_CONNECTED = "io.github.kotaooka.carlog.CONNECTED"
         private const val ACTION_DISCONNECTED = "io.github.kotaooka.carlog.DISCONNECTED"
         private const val ACTION_STOP = "io.github.kotaooka.carlog.STOP"
+        private val _live = MutableStateFlow<LiveTrip?>(null)
+        val live: StateFlow<LiveTrip?> = _live
         private val _recording = MutableStateFlow(false)
         val recording: StateFlow<Boolean> = _recording
 

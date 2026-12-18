@@ -22,6 +22,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import io.github.kotaooka.carlog.data.drive.DriveStore
+import io.github.kotaooka.carlog.data.drive.Spot
+import io.github.kotaooka.carlog.data.drive.Trip
+import io.github.kotaooka.carlog.domain.Odometer
+import io.github.kotaooka.carlog.domain.OdometerEstimate
+import io.github.kotaooka.carlog.domain.TripSummary
+import kotlinx.coroutines.flow.flowOn
 
 data class AppData(
     val loaded: Boolean = false,
@@ -31,20 +38,34 @@ data class AppData(
     val items: List<MaintenanceItem> = emptyList(),
     val today: LocalDate = LocalDate.now(),
     val intervalsReviewed: Boolean = true,
+    val odometer: Odometer? = null,
+    val tankLiters: Int? = null,
+    val summaries: List<TripSummary> = emptyList(),
+    val trips: List<Trip> = emptyList(),
+    val mapOn: Boolean = false,
+    val placesOn: Boolean = false,
+    val welcomed: Boolean = true,
 )
+
+private data class Switches(val car: String, val reviewed: Boolean, val tank: Int?, val map: Boolean, val places: Boolean)
 
 class CarViewModel(app: Application) : AndroidViewModel(app) {
     val repository: Repository = (app as CarLogApp).repository
+    val drive: DriveStore = (app as CarLogApp).drive
     private val today = MutableStateFlow(LocalDate.now())
 
     val data: StateFlow<AppData> = combine(
         combine(repository.fuel, repository.records, repository.items, ::Triple),
-        repository.settings.carName,
-        repository.settings.intervalsReviewed,
+        combine(repository.readings, repository.trips, drive.trips, ::Triple),
+        repository.settings.run { combine(carName, intervalsReviewed, tankLiters, mapOn, placesOn, ::Switches) },
+        repository.settings.welcomed,
         today,
-    ) { (fuel, records, items), car, reviewed, day ->
-        AppData(true, car, fuel, records, items, day, reviewed)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppData())
+    ) { (fuel, records, items), (readings, summaries, trips), s, welcomed, day ->
+        AppData(
+            true, s.car, fuel, records, items, day, s.reviewed, OdometerEstimate.of(readings, summaries),
+            s.tank, summaries, trips, s.map, s.places, welcomed,
+        )
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppData())
 
     init {
         viewModelScope.launch { repository.seedIfNeeded() }
@@ -54,20 +75,42 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         today.value = LocalDate.now()
     }
 
-    fun saveFuel(e: FuelEntry) = viewModelScope.launch { repository.saveFuel(e) }
+    fun saveFuel(e: FuelEntry, measured: Boolean) = viewModelScope.launch { repository.saveFuel(e, measured) }
     fun deleteFuel(id: Long) = viewModelScope.launch { repository.deleteFuel(id) }
-    fun saveRecord(r: MaintenanceRecord) = viewModelScope.launch { repository.saveRecord(r) }
+    fun saveRecord(r: MaintenanceRecord, measured: Boolean, then: (Long) -> Unit = {}) = viewModelScope.launch { then(repository.saveRecord(r, measured)) }
     fun deleteRecord(id: Long) = viewModelScope.launch { repository.deleteRecord(id) }
     fun saveItem(i: MaintenanceItem) = viewModelScope.launch { repository.saveItem(i) }
     fun deleteItem(id: Long) = viewModelScope.launch { repository.deleteItem(id) }
     fun setCarName(name: String) = repository.settings.setCarName(name)
+    fun setTankLiters(liters: Int?) = repository.settings.setTankLiters(liters)
+    fun setMapOn(on: Boolean) = repository.settings.setMapOn(on)
+    fun setWelcomed() = repository.settings.setWelcomed()
+    fun setPlacesOn(on: Boolean) {
+        repository.settings.setPlacesOn(on)
+        if (on) getApplication<CarLogApp>().syncTrips()
+    }
+    fun addReading(km: Int) = viewModelScope.launch { repository.addReading(km) }
+    fun path(tripId: Long) = drive.path(tripId)
+    fun namePlace(spot: Spot, name: String) = viewModelScope.launch { drive.name(spot.lat, spot.lon, name) }
+    fun deleteTrip(trip: Trip) = viewModelScope.launch {
+        drive.delete(trip.id)
+        repository.deleteTrip(trip.startedAtMs)
+    }
+    fun clearTrips() = viewModelScope.launch {
+        drive.clear()
+        repository.clearTrips()
+        message.value = "走行の記録をすべて消しました"
+    }
     fun setIntervalsReviewed() = repository.settings.setIntervalsReviewed()
 
     val message = MutableStateFlow<String?>(null)
     val pendingImport = MutableStateFlow<Snapshot?>(null)
 
-    fun exportTo(uri: Uri) = viewModelScope.launch {
-        val text = BackupCodec.encode(repository.snapshot(), LocalDateTime.now().withNano(0).toString())
+    fun exportTo(uri: Uri, withPaths: Boolean) = viewModelScope.launch {
+        val text = withContext(Dispatchers.Default) {
+            val s = repository.snapshot()
+            BackupCodec.encode(if (withPaths) s.copy(drive = drive.snapshot()) else s, LocalDateTime.now().withNano(0).toString())
+        }
         val ok = withContext(Dispatchers.IO) {
             val resolver = getApplication<Application>().contentResolver
             listOf("wt", "w").any { mode ->
@@ -92,7 +135,10 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmImport() = viewModelScope.launch {
         val s = pendingImport.value ?: return@launch
         pendingImport.value = null
-        message.value = if (runCatching { repository.replaceAll(s) }.isSuccess) {
+        message.value = if (runCatching {
+                repository.replaceAll(s)
+                s.trips?.let { drive.restore(it, s.drive) }
+            }.isSuccess) {
             "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
         } else {
             "読み込めませんでした。今のデータはそのままです。${BackupCodec.MSG_BROKEN}"

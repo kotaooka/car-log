@@ -12,6 +12,16 @@ object Input {
         return whole * 100 + frac
     }
 
+    private val tenths = Regex("""^\d{1,3}(\.\d?)?$""")
+
+    fun deciYen(text: String): Int? {
+        val t = text.trim()
+        if (!tenths.matches(t)) return null
+        return t.substringBefore('.').toInt() * 10 + (t.substringAfter('.', "").toIntOrNull() ?: 0)
+    }
+
+    fun deciYenText(deciYen: Int): String = if (deciYen % 10 == 0) "${deciYen / 10}" else "${deciYen / 10}.${deciYen % 10}"
+
     fun wholeNumber(text: String, max: Int = 9_999_999): Int? {
         val t = text.trim().replace(",", "")
         if (t.isEmpty() || t.length > 7 || !t.all { it.isDigit() }) return null

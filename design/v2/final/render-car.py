@@ -208,7 +208,8 @@ def look(shot):
     az, el, dist = math.radians(shot["az"]), math.radians(shot["el"]), shot.get("dist", 11)
     direction = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
     camera.location = target + direction * dist
-    up = Vector((0, 0, 1)) if shot["el"] < 89 else Vector((0, -1, 0))
+    over = Vector((-math.sin(az), math.cos(az), 0)) if shot.get("nose") == "down" else Vector((0, -1, 0))
+    up = Vector((0, 0, 1)) if shot["el"] < 89 else over
     z = direction.normalized()
     x = up.cross(z).normalized()
     y = z.cross(x)

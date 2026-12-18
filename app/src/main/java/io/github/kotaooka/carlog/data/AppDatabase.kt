@@ -146,26 +146,28 @@ interface CarDao {
     suspend fun clearReadings()
 
     @Transaction
-    suspend fun saveFuel(fuel: FuelEntity, readingAtMs: Long): Long {
-        val kept = if (fuel.id != 0L && fuelDay(fuel.id) == fuel.epochDay) fuelReading(fuel.id)?.atMs else null
+    suspend fun saveFuel(fuel: FuelEntity, readingAtMs: Long, measured: Boolean = true): Long {
+        val before = if (fuel.id != 0L) fuelReading(fuel.id) else null
+        val kept = if (fuel.id != 0L && fuelDay(fuel.id) == fuel.epochDay) before?.atMs else null
         val id = if (fuel.id == 0L) insertFuel(fuel) else {
             updateFuel(fuel)
             fuel.id
         }
         deleteFuelReading(id)
-        insertReading(ReadingEntity(atMs = kept ?: readingAtMs, km = fuel.odometerKm, fuelId = id))
+        if (measured || before != null) insertReading(ReadingEntity(atMs = kept ?: readingAtMs, km = fuel.odometerKm, fuelId = id))
         return id
     }
 
     @Transaction
-    suspend fun saveRecord(record: RecordEntity, itemIds: List<Long>, readingAtMs: Long): Long {
-        val kept = if (record.id != 0L && recordDay(record.id) == record.epochDay) recordReading(record.id)?.atMs else null
+    suspend fun saveRecord(record: RecordEntity, itemIds: List<Long>, readingAtMs: Long, measured: Boolean = true): Long {
+        val before = if (record.id != 0L) recordReading(record.id) else null
+        val kept = if (record.id != 0L && recordDay(record.id) == record.epochDay) before?.atMs else null
         val id = if (record.id == 0L) insertRecord(record) else {
             updateRecord(record)
             record.id
         }
         deleteRecordReading(id)
-        insertReading(ReadingEntity(atMs = kept ?: readingAtMs, km = record.odometerKm, recordId = id))
+        if (measured || before != null) insertReading(ReadingEntity(atMs = kept ?: readingAtMs, km = record.odometerKm, recordId = id))
         deleteRecordItems(id)
         insertRecordItems(itemIds.distinct().map { RecordItemEntity(id, it) })
         return id

@@ -17,6 +17,8 @@ import io.github.kotaooka.carlog.MainActivity
 import io.github.kotaooka.carlog.R
 import io.github.kotaooka.carlog.domain.MaintenanceDue
 import io.github.kotaooka.carlog.domain.NotificationPlanner
+import io.github.kotaooka.carlog.domain.OdometerEstimate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
@@ -47,7 +49,7 @@ object DueNotifications {
         val repo = (context.applicationContext as CarLogApp).repository
         val s = repo.snapshot()
         val today = LocalDate.now()
-        val km = (s.fuel.map { it.odometerKm } + s.records.map { it.odometerKm }).maxOrNull()
+        val km = OdometerEstimate.of(repo.readings.first(), repo.trips.first())?.km
         val dues = s.items.map { MaintenanceDue.compute(it, s.records, today, km) }
         val sent = NotificationPlanner.prune(repo.settings.notifiedKeys, today)
         val notices = NotificationPlanner.plan(dues, today, sent)

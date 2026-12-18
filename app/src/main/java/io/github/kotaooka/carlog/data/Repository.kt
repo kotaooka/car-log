@@ -124,15 +124,12 @@ class Repository(private val dao: CarDao, val settings: Settings) {
 
     private fun readingTime(date: LocalDate) = OdometerEstimate.readingTime(date, System.currentTimeMillis(), ZoneId.systemDefault())
 
-    suspend fun saveFuel(e: FuelEntry) {
-        dao.saveFuel(e.toEntity(), readingTime(e.date))
-    }
+    suspend fun saveFuel(e: FuelEntry, measured: Boolean): Long = dao.saveFuel(e.toEntity(), readingTime(e.date), measured)
 
     suspend fun deleteFuel(id: Long) = dao.deleteFuel(id)
 
-    suspend fun saveRecord(r: MaintenanceRecord) {
-        dao.saveRecord(RecordEntity(r.id, r.date.toEpochDay(), r.odometerKm, r.costYen, r.memo), r.itemIds, readingTime(r.date))
-    }
+    suspend fun saveRecord(r: MaintenanceRecord, measured: Boolean): Long =
+        dao.saveRecord(RecordEntity(r.id, r.date.toEpochDay(), r.odometerKm, r.costYen, r.memo), r.itemIds, readingTime(r.date), measured)
 
     suspend fun deleteRecord(id: Long) = dao.deleteRecord(id)
 

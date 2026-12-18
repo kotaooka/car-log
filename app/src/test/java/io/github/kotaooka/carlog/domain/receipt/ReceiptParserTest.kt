@@ -439,7 +439,7 @@ class ReceiptParserTest {
 
     @Test
     fun 商品名の無い管理用の数字を給油の値にしない() {
-        val r = parse("取引番号 5640", "処理通番 3460", "0120-163-163", "端末 1630", "合計 5,640円")
+        val r = parse("取引番号 5640", "処理通番 3460", "0120-000-163", "端末 1630", "合計 5,640円")
         r.assertValues(null, null, 5640)
         assertFalse(r.totalYen!!.sure)
     }
