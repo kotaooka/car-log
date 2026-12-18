@@ -2,6 +2,7 @@ package io.github.kotaooka.carlog.drive
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.companion.AssociationInfo
@@ -55,7 +56,7 @@ class CarLink(context: Context) {
     fun surelyApart(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return false
         val adapter = app.getSystemService(BluetoothManager::class.java)?.adapter ?: return false
-        return listOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP).all { adapter.getProfileConnectionState(it) == BluetoothProfile.STATE_DISCONNECTED }
+        return listOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP).all { adapter.getProfileConnectionState(it) == BluetoothAdapter.STATE_DISCONNECTED }
     }
 
     fun choose(car: PairedCar, onConfirm: (IntentSender) -> Unit, onDone: (String) -> Unit) {
