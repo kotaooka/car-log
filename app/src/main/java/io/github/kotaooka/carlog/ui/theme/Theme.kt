@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog.ui.theme
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -126,6 +127,12 @@ fun textStyle(size: Int, weight: FontWeight = FontWeight.Medium, line: Float = 1
     letterSpacing = 0.em,
     platformStyle = PlatformTextStyle(includeFontPadding = false),
 )
+
+@Composable
+fun TextStyle.capped(max: Float): TextStyle {
+    val k = minOf(1f, max / LocalDensity.current.fontScale)
+    return copy(fontSize = fontSize * k, lineHeight = if (lineHeight.isSp) lineHeight * k else lineHeight)
+}
 
 private val typography = Typography(
     displayLarge = textStyle(40, FontWeight.Bold),

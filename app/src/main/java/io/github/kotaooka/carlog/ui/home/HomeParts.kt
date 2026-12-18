@@ -113,7 +113,7 @@ internal fun HomeTop(data: AppData, live: LiveTrip?, actions: HomeActions, modif
                             val gap = latest - average
                             Text(
                                 if (abs(gap) < 0.05) "平均と同じ" else "平均より ${Fmt.one(abs(gap))} ${if (gap > 0) "良い" else "低い"}",
-                                Modifier.alignByBaseline().padding(start = 12.dp), style = textStyle(14), color = c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                Modifier.alignByBaseline().padding(start = 12.dp), style = textStyle(14), color = c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(8.sp, 14.sp, 0.5.sp),
                             )
                         }
                     }
@@ -263,6 +263,6 @@ private fun Act(label: String, icon: Int, main: Boolean, onClick: () -> Unit, mo
                 .then(if (main) Modifier else Modifier.border(1.dp, c.edge, CircleShape)),
             contentAlignment = Alignment.Center,
         ) { Glyph(icon, 28.dp, if (main) c.onAccent else c.ink) }
-        Text(label, style = textStyle(14, FontWeight.Bold, 1.25f), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 7.dp))
+        Text(label, style = textStyle(14, FontWeight.Bold, 1.25f), maxLines = 1, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, 0.5.sp), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 7.dp))
     }
 }

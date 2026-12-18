@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog.ui.care
 
+import io.github.kotaooka.carlog.ui.theme.capped
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.activity.compose.BackHandler
@@ -226,7 +227,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
         val cx = w / 2
         val cy = (areaTop + areaBottom) / 2
         val room = main - areaTop
-        val r = min(min(156f, w / 2 - 46f), (room - 190f * density.fontScale.coerceAtMost(1.4f)) / 2).coerceAtLeast(60f)
+        val r = min(min(156f, w / 2 - 46f), (room - 204f * density.fontScale.coerceAtMost(1.4f)) / 2).coerceAtLeast(60f)
         val ly = areaTop + r + 26f
         val run = (peek - open) * d
 
@@ -516,6 +517,7 @@ private fun Ground(center: Float) {
 private fun Call(due: Due, count: Int, left: Boolean, fade: Float, width: Float, onClick: () -> Unit, modifier: Modifier) {
     val c = CarTheme.colors
     val (prefix, value) = remainingText(due)
+    val k = minOf(1f, 1.15f / LocalDensity.current.fontScale)
     Column(
         modifier.padding(horizontal = 10.dp).width(width.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { }.graphicsLayer { alpha = fade },
@@ -523,22 +525,22 @@ private fun Call(due: Due, count: Int, left: Boolean, fade: Float, width: Float,
     ) {
         Box(Modifier.height(32.dp).padding(horizontal = 4.dp), contentAlignment = if (left) Alignment.BottomStart else Alignment.BottomEnd) {
             Text(
-                due.item.name, style = textStyle(if (due.warn) 14 else 13, if (due.warn) FontWeight.Bold else FontWeight.Medium, 1.15f),
+                due.item.name, style = textStyle(if (due.warn) 14 else 13, if (due.warn) FontWeight.Bold else FontWeight.Medium, 1.15f).capped(1.15f),
                 color = if (due.warn) c.ink else c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(10.sp, if (due.warn) 14.sp else 13.sp, 0.5.sp),
+                autoSize = TextAutoSize.StepBased(10.sp * k, (if (due.warn) 14.sp else 13.sp) * k, 0.5.sp),
             )
         }
         Row(Modifier.heightIn(min = 28.dp).padding(start = 4.dp, end = 4.dp, top = 5.dp)) {
-            if (prefix.isNotEmpty()) Text(prefix, Modifier.alignByBaseline().padding(end = 3.dp), style = textStyle(13), color = if (due.warn) c.ink else c.sub, maxLines = 1)
+            if (prefix.isNotEmpty()) Text(prefix, Modifier.alignByBaseline().padding(end = 3.dp), style = textStyle(13).capped(1f), color = if (due.warn) c.ink else c.sub, maxLines = 1)
             if (due.recorded) {
                 val number = value.takeWhile { it.isDigit() || it == ',' }
-                Text(number, Modifier.alignByBaseline(), style = numStyle(if (due.warn) 20 else 15), color = if (due.warn) c.ink else c.sub, maxLines = 1)
-                Text(value.drop(number.length), Modifier.alignByBaseline().padding(start = 1.dp), style = textStyle(13), color = if (due.warn) c.ink else c.sub, maxLines = 1)
+                Text(number, Modifier.alignByBaseline(), style = numStyle(if (due.warn) 20 else 15).capped(1f), color = if (due.warn) c.ink else c.sub, maxLines = 1)
+                Text(value.drop(number.length), Modifier.alignByBaseline().padding(start = 1.dp), style = textStyle(13).capped(1f), color = if (due.warn) c.ink else c.sub, maxLines = 1)
             } else {
-                Text(value, Modifier.alignByBaseline(), style = textStyle(13), color = c.sub, maxLines = 1)
+                Text(value, Modifier.alignByBaseline(), style = textStyle(13).capped(1f), color = c.sub, maxLines = 1)
             }
         }
-        if (count > 1) Text("ほか ${count - 1} 項目", Modifier.padding(horizontal = 4.dp), style = textStyle(12), color = c.sub, maxLines = 1)
+        if (count > 1) Text("ほか ${count - 1} 項目", Modifier.padding(horizontal = 4.dp), style = textStyle(12).capped(1.15f), color = c.sub, maxLines = 1)
     }
 }
 
@@ -592,5 +594,5 @@ private fun status(due: Due, done: Boolean): String {
         due.warn -> "時期が近いです"
         else -> "まだ余裕があります"
     }
-    return if (other == null) head else "$head。$other"
+    return if (other == null) head else if (due.warn || due.overdue) "$head。$other" else other
 }

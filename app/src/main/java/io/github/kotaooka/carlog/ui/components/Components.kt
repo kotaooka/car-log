@@ -1,5 +1,7 @@
 package io.github.kotaooka.carlog.ui.components
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -71,7 +73,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         modifier = modifier.heightIn(min = 56.dp),
         shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent, disabledContainerColor = c.track, disabledContentColor = c.sub),
-    ) { Text(text, style = textStyle(16, FontWeight.Bold)) }
+    ) { Text(text, style = textStyle(16, FontWeight.Bold), maxLines = 1, autoSize = TextAutoSize.StepBased(9.sp, 16.sp, 0.5.sp)) }
 }
 
 @Composable
@@ -84,7 +86,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
     ) {
         if (icon != null) Icon(ImageVector.vectorResource(icon), contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(22.dp))
-        Text(text, style = textStyle(16, FontWeight.Bold))
+        Text(text, style = textStyle(16, FontWeight.Bold), maxLines = 1, autoSize = TextAutoSize.StepBased(9.sp, 16.sp, 0.5.sp))
     }
 }
 

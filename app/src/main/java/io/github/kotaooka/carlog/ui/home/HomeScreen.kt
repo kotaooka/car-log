@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog.ui.home
 
+import io.github.kotaooka.carlog.ui.theme.capped
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -362,7 +363,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
         }
         if (mapped && mapState == MapState.SHOWN) {
             Text(
-                MAP_CREDIT, style = textStyle(9), color = c.sub,
+                MAP_CREDIT, style = textStyle(9).capped(1.2f), color = c.sub, maxLines = 1,
                 modifier = Modifier.align(Alignment.TopEnd).graphicsLayer {
                     translationY = mix(header + 2f, open - 20f, smooth(0f, 1f, p.value)) * d
                     alpha = 0.85f
@@ -439,7 +440,7 @@ private fun PlaceTag(name: String, fade: (Float) -> Float, at: io.github.kotaook
     var size by remember { mutableStateOf(IntSize.Zero) }
     val d = LocalDensity.current.density
     Text(
-        name, style = textStyle(13, androidx.compose.ui.text.font.FontWeight.Bold), color = c.ink, maxLines = 1,
+        name, style = textStyle(13, androidx.compose.ui.text.font.FontWeight.Bold).capped(1.3f), color = c.ink, maxLines = 1,
         modifier = Modifier
             .onSizeChanged { size = it }
             .graphicsLayer {

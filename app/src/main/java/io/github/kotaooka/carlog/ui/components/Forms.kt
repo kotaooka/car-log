@@ -141,6 +141,7 @@ fun InputLine(
     val shown = if (inner.text == value) inner else TextFieldValue(value, TextRange(value.length))
     val style = if (numeric) numStyle(24) else textStyle(16)
     val note = error ?: warning
+    val wide = LocalDensity.current.fontScale.coerceIn(1f, 2f)
     Framed(note, note != null, modifier) {
         Cells(label, hint, { focus.requestFocus() }, Modifier.padding(horizontal = if (note != null) 6.dp else 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +166,7 @@ fun InputLine(
                             cursorBrush = SolidColor(c.accent),
                             keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
                             keyboardActions = KeyboardActions(onNext = { if (!manager.moveFocus(FocusDirection.Down)) manager.clearFocus() }),
-                            modifier = Modifier.width(if (numeric) 112.dp else 190.dp).focusRequester(focus)
+                            modifier = Modifier.width(if (numeric) 112.dp * wide else 190.dp).focusRequester(focus)
                                 .onFocusChanged {
                                     if (it.isFocused && !focused) inner = TextFieldValue(value, TextRange(if (numeric) 0 else value.length, value.length))
                                     focused = it.isFocused

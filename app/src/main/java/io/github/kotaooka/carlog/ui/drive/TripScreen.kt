@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog.ui.drive
 
+import io.github.kotaooka.carlog.ui.theme.capped
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -106,7 +107,7 @@ fun TripScreen(data: AppData, trip: Trip, path: Flow<List<Fix>>, onName: (Spot, 
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bottomPx = it.height }) {
             if (data.mapOn) {
-                Text(MAP_CREDIT, style = textStyle(10), color = c.sub, modifier = Modifier.align(Alignment.End).background(c.land.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 4.dp))
+                Text(MAP_CREDIT, maxLines = 1, style = textStyle(10).capped(1.2f), color = c.sub, modifier = Modifier.align(Alignment.End).background(c.land.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 4.dp))
             } else {
                 Text("地図は出していません。設定で出せます", style = textStyle(12), color = c.sub, modifier = Modifier.align(Alignment.CenterHorizontally).padding(6.dp))
             }
