@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="car-log-drive.db" />
+        <exclude domain="database" path="car-log-drive.db-wal" />
+        <exclude domain="database" path="car-log-drive.db-shm" />
+        <exclude domain="database" path="car-log-drive.db-journal" />
+        <exclude domain="sharedpref" path="drive.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="drive.xml" />
+    </device-transfer>
+</data-extraction-rules>

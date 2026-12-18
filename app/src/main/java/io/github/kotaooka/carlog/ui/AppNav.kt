@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import io.github.kotaooka.carlog.ui.drive.DriveTrialScreen
 import io.github.kotaooka.carlog.ui.settings.LicensesScreen
 import io.github.kotaooka.carlog.ui.settings.SettingsScreen
 import io.github.kotaooka.carlog.ui.charts.ChartsScreen
@@ -124,9 +125,11 @@ fun AppNav(vm: CarViewModel) {
                     onConfirmImport = { vm.confirmImport() },
                     onCancelImport = { vm.cancelImport() },
                     onLicenses = { nav.navigate("licenses") },
+                    onDriveTrial = { nav.navigate("drive-trial") },
                     onBack = { nav.popBackStack() },
                 )
             }
+            composable("drive-trial") { DriveTrialScreen(onBack = { nav.popBackStack() }) }
             composable("licenses") { LicensesScreen(onBack = { nav.popBackStack() }) }
             composable(
                 "fuel?id={id}",

@@ -56,6 +56,7 @@ fun SettingsScreen(
     onConfirmImport: () -> Unit,
     onCancelImport: () -> Unit,
     onLicenses: () -> Unit,
+    onDriveTrial: () -> Unit,
     onBack: () -> Unit,
 ) {
     val c = CarTheme.colors
@@ -78,6 +79,10 @@ fun SettingsScreen(
                 "車の名前", name, { name = it; onCarName(it.trim()) }, Modifier.fillMaxWidth(),
                 keyboard = KeyboardType.Text, numeric = false, placeholder = "例：プリウス", hint = "ホームの総走行距離の上に出ます",
             )
+            Card(Modifier.fillMaxWidth(), onClick = onDriveTrial) {
+                Text("走行の自動記録（試作）", style = MaterialTheme.typography.bodyLarge, color = c.ink)
+                Text("車の Bluetooth とつながると記録を始めます", style = MaterialTheme.typography.labelMedium, color = c.sub)
+            }
             SectionTitle("データの書き出し・読み込み", Modifier.padding(top = 8.dp))
             Text(
                 "機種変更やバックアップに使います。書き出したファイル（.json）を読み込むと、今のデータはすべて置き換わります。",
