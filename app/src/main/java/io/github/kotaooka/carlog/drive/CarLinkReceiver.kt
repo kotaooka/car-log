@@ -8,9 +8,8 @@ import androidx.core.content.IntentCompat
 
 class CarLinkReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val car = CarLink(context).address ?: return
         val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
-        if (!device.address.equals(car, ignoreCase = true)) return
+        if (!CarLink(context).isCar(device.address)) return
         when (intent.action) {
             BluetoothDevice.ACTION_ACL_CONNECTED -> TripService.connected(context, SOURCE)
             BluetoothDevice.ACTION_ACL_DISCONNECTED -> TripService.disconnected(context, SOURCE)

@@ -33,9 +33,8 @@ class DriveStore(private val dao: DriveDao) {
 
     val events = dao.events()
     val places: Flow<List<NamedPlace>> = dao.places().map { list -> list.map { it.toModel() } }.distinctUntilChanged()
-    val trips: Flow<List<Trip>> = combine(
-        dao.trips().distinctUntilChanged(), dao.starts().distinctUntilChanged(), dao.ends().distinctUntilChanged(), places,
-    ) { trips, starts, ends, places ->
+    private val rows = dao.trips().distinctUntilChanged().map { Triple(it, dao.starts(), dao.ends()) }
+    val trips: Flow<List<Trip>> = combine(rows, places) { (trips, starts, ends), places ->
         val from = starts.associateBy { it.tripId }
         val to = ends.associateBy { it.tripId }
         fun spot(end: TripEnd?, found: String?) = end?.let {
@@ -105,18 +104,17 @@ class DriveStore(private val dao: DriveDao) {
 
     suspend fun lookUpPlaces(limit: Int = 10, find: suspend (Double, Double) -> String?) {
         val places = dao.placesNow().map { it.toModel() }
-        val waiting = dao.closedTrips().asReversed().filter { it.startPlace == null || it.endPlace == null }.take(limit)
-        for (trip in waiting) {
-            val points = dao.points(trip.id)
-            val first = points.firstOrNull() ?: continue
-            val last = points.last()
-            if (trip.startPlace == null && PlaceName.near(first.lat, first.lon, places) == null) {
-                find(first.lat, first.lon)?.let { dao.setStartPlace(trip.id, it) }
+        val starts = dao.starts().associateBy { it.tripId }
+        val ends = dao.ends().associateBy { it.tripId }
+        fun unknown(end: TripEnd?) = end?.takeIf { PlaceName.near(it.lat, it.lon, places) == null }
+        dao.closedTrips().asReversed().asSequence()
+            .map { t -> Triple(t.id, if (t.startPlace == null) unknown(starts[t.id]) else null, if (t.endPlace == null) unknown(ends[t.id]) else null) }
+            .filter { it.second != null || it.third != null }
+            .take(limit).toList()
+            .forEach { (id, start, end) ->
+                start?.let { at -> find(at.lat, at.lon)?.let { dao.setStartPlace(id, it) } }
+                end?.let { at -> find(at.lat, at.lon)?.let { dao.setEndPlace(id, it) } }
             }
-            if (trip.endPlace == null && PlaceName.near(last.lat, last.lon, places) == null) {
-                find(last.lat, last.lon)?.let { dao.setEndPlace(trip.id, it) }
-            }
-        }
     }
 
     suspend fun snapshot(): DriveSnapshot = DriveSnapshot(

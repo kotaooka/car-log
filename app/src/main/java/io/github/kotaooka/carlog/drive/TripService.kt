@@ -15,9 +15,11 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import io.github.kotaooka.carlog.CarLogApp
@@ -40,7 +42,6 @@ data class LiveTrip(val startedAtMs: Long, val meters: Double)
 
 class TripService : LifecycleService() {
     private val store: DriveStore get() = (application as CarLogApp).drive
-    private val lock = Mutex()
     private var link = TripLink()
     private var distance = TripDistance()
     private var tripId: Long? = null
@@ -48,6 +49,8 @@ class TripService : LifecycleService() {
     private var lastMoveAt = 0L
     private var ticker: Job? = null
     private var listening = false
+    private var received = 0
+    private var handled = 0
 
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) = onFix(location)
@@ -62,19 +65,21 @@ class TripService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         val now = System.currentTimeMillis()
         val action = intent?.action
-        if (!goForeground()) {
-            stopSelf()
+        received = startId
+        if (!goForeground() && tripId == null) {
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         lifecycleScope.launch {
             lock.withLock {
+                handled = startId
                 when (action) {
                     ACTION_CONNECTED -> if (link.connected(now) == TripLink.Step.Start) begin(now)
                     ACTION_DISCONNECTED -> link.disconnected(now)
                     ACTION_STOP -> finish(now)
                     else -> resume(now)
                 }
-                if (tripId == null) leave()
+                if (tripId == null) leave() else lostAt(this@TripService)?.let { link.disconnected(it) }
             }
         }
         return START_STICKY
@@ -96,10 +101,15 @@ class TripService : LifecycleService() {
         val last = store.lastPointAt(open.id) ?: open.startedAtMs
         if (now - last > IDLE_MS) {
             store.closeLeftovers()
+            (applicationContext as CarLogApp).syncTrips()
             return
         }
         store.closeLeftovers(except = open.id)
         link.connected(now)
+        if (!prefs(this).getBoolean(KEY_MANUAL, false) && CarLink(this).surelyApart()) {
+            store.log("止められている間に車と切れていました")
+            link.disconnected(now)
+        }
         distance = store.replay(open.id)
         startedAt = open.startedAtMs
         lastMoveAt = last
@@ -122,8 +132,9 @@ class TripService : LifecycleService() {
         _live.value = null
         stopListening()
         _recording.value = false
+        if (received != handled) return
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        stopSelf(received)
     }
 
     private fun listen() {
@@ -142,8 +153,10 @@ class TripService : LifecycleService() {
         ticker = lifecycleScope.launch {
             while (true) {
                 delay(TICK_MS)
-                lock.withLock { endIfDue(System.currentTimeMillis()) }
-                showProgress()
+                lock.withLock {
+                    endIfDue(System.currentTimeMillis())
+                    if (tripId != null) showProgress()
+                }
             }
         }
     }
@@ -167,8 +180,9 @@ class TripService : LifecycleService() {
     }
 
     private fun onFix(location: Location) {
+        val age = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000
         val fix = Fix(
-            timeMs = location.time,
+            timeMs = System.currentTimeMillis() - age,
             lat = location.latitude,
             lon = location.longitude,
             accuracyM = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
@@ -233,6 +247,9 @@ class TripService : LifecycleService() {
         private const val NOTIFICATION_ID = 1_000_001
         private const val TICK_MS = 5_000L
         private const val IDLE_MS = 60 * 60_000L
+        const val MANUAL = "手動"
+        private const val KEY_MANUAL = "startedByHand"
+        private const val KEY_LOST = "lostAtMs"
         private const val ACTION_CONNECTED = "io.github.kotaooka.carlog.CONNECTED"
         private const val ACTION_DISCONNECTED = "io.github.kotaooka.carlog.DISCONNECTED"
         private const val ACTION_STOP = "io.github.kotaooka.carlog.STOP"
@@ -241,11 +258,34 @@ class TripService : LifecycleService() {
         private val _recording = MutableStateFlow(false)
         val recording: StateFlow<Boolean> = _recording
 
+        private val lock = Mutex()
+
+        private fun prefs(context: Context) = context.getSharedPreferences("drive", Context.MODE_PRIVATE)
+
+        private fun lostAt(context: Context): Long? = prefs(context).getLong(KEY_LOST, 0).takeIf { it > 0 }
+
+        suspend fun closeStopped(app: CarLogApp): Boolean = lock.withLock {
+            if (_recording.value) return false
+            val open = app.drive.lastOpen() ?: return false
+            val last = app.drive.lastPointAt(open.id) ?: open.startedAtMs
+            if (System.currentTimeMillis() - last < TripLink.GRACE_MS) return false
+            app.drive.closeLeftovers()
+            true
+        }
+
         private fun intent(context: Context, action: String) = Intent(context, TripService::class.java).setAction(action)
 
         fun connected(context: Context, source: String) {
             val store = (context.applicationContext as CarLogApp).drive
             store.log("つながった知らせ：$source")
+            prefs(context).edit {
+                remove(KEY_LOST)
+                if (!recording.value) putBoolean(KEY_MANUAL, source == MANUAL)
+            }
+            if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                store.log("位置情報の許可が足りず、始められませんでした")
+                return
+            }
             try {
                 ContextCompat.startForegroundService(context, intent(context, ACTION_CONNECTED))
             } catch (e: IllegalStateException) {
@@ -255,6 +295,7 @@ class TripService : LifecycleService() {
 
         fun disconnected(context: Context, source: String) {
             (context.applicationContext as CarLogApp).drive.log("切れた知らせ：$source")
+            prefs(context).edit { putLong(KEY_LOST, System.currentTimeMillis()) }
             if (recording.value) context.startService(intent(context, ACTION_DISCONNECTED))
         }
 

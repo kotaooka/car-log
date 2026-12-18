@@ -10,11 +10,14 @@ import io.github.kotaooka.carlog.domain.drive.NamedPlace
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.OutputStream
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -105,16 +108,25 @@ object BackupCodec {
     const val MSG_NEWER = "新しい版の car-log で書き出したファイルです。アプリを更新してから読み込んでください"
     const val MSG_BROKEN = "ファイルの形式が違います。car-log で書き出した .json を選んでください"
 
-    private val json = Json {
-        prettyPrint = true
-        prettyPrintIndent = "  "
+    private val compact = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
         encodeDefaults = true
     }
+    private val json = Json(compact) {
+        prettyPrint = true
+        prettyPrintIndent = "  "
+    }
 
-    fun encode(s: Snapshot, exportedAt: String): String {
-        val file = BackupFile(
+
+    fun encode(s: Snapshot, exportedAt: String): String = json.encodeToString(BackupFile.serializer(), file(s, exportedAt))
+
+    @OptIn(ExperimentalSerializationApi::class)
+    fun write(s: Snapshot, exportedAt: String, to: OutputStream) =
+        (if (s.drive == null) json else compact).encodeToStream(BackupFile.serializer(), file(s, exportedAt), to)
+
+    private fun file(s: Snapshot, exportedAt: String) =
+        BackupFile(
             app = APP,
             formatVersion = FORMAT_VERSION,
             exportedAt = exportedAt,
@@ -137,8 +149,6 @@ object BackupCodec {
                 )
             },
         )
-        return json.encodeToString(BackupFile.serializer(), file)
-    }
 
     fun decode(text: String): BackupResult {
         val header = try {

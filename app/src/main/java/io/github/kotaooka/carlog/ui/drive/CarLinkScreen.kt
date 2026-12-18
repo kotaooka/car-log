@@ -185,6 +185,13 @@ fun CarLinkScreen(onBack: () -> Unit) {
                 }
             }
         }
+        if (address != null) {
+            SecondaryButton("登録を外す", {
+                link.forget()
+                message = "登録を外しました。自動では記録しません"
+                refresh++
+            }, Modifier.fillMaxWidth().padding(top = 10.dp))
+        }
         message?.let {
             Text(it, style = textStyle(14, FontWeight.Bold), color = c.ink, modifier = Modifier.padding(start = 4.dp, top = 14.dp).semantics { liveRegion = LiveRegionMode.Polite })
         }

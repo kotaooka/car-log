@@ -106,6 +106,7 @@ import io.github.kotaooka.carlog.ui.theme.CarTheme
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -124,6 +125,7 @@ enum class ScanTarget(val title: String, val hint: String, val failure: String) 
 
 private sealed interface Stage {
     data object Aim : Stage
+    data object Shoot : Stage
     data class Work(val photo: Bitmap?) : Stage
     data class Failed(val photo: Bitmap?, val text: String) : Stage
 }
@@ -158,9 +160,9 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
         onPauseOrDispose { }
     }
 
-    fun read(load: suspend () -> Bitmap) {
-        if (stage is Stage.Work) return
-        stage = Stage.Work(null)
+    fun read(first: Stage, load: suspend () -> Bitmap) {
+        if (stage is Stage.Work || stage == Stage.Shoot) return
+        stage = first
         scope.launch {
             var photo: Bitmap? = null
             stage = try {
@@ -170,6 +172,8 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
                 Stage.Failed(photo, target.failure)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: OutOfMemoryError) {
+                Stage.Failed(null, "写真が大きすぎて読めませんでした。もう一度撮るか、別の写真を選んでください")
             } catch (e: Exception) {
                 Stage.Failed(photo, "写真を読めませんでした。もう一度撮るか、別の写真を選んでください")
             }
@@ -177,15 +181,15 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
     }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) read { withContext(Dispatchers.IO) { decode(context, uri) } }
+        if (uri != null) read(Stage.Work(null)) { withContext(Dispatchers.IO) { decode(context, uri) } }
     }
     val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     DarkScreen(stage !is Stage.Failed && granted)
     Box(Modifier.fillMaxSize().background(Shade)) {
         when (val s = stage) {
-            Stage.Aim -> if (granted) {
-                Finder(target, { shot -> read { shot() } }, choose, onManual, onClose)
+            Stage.Aim, Stage.Shoot -> if (granted) {
+                Finder(target, s == Stage.Shoot, { shot -> read(Stage.Shoot) { shot() } }, choose, onManual, onClose)
             } else {
                 Blocked(refused, { ask.launch(Manifest.permission.CAMERA) }, choose, onManual, onClose)
             }
@@ -235,7 +239,7 @@ private suspend fun recognize(photo: Bitmap): List<TextLine> {
 
 private suspend fun ImageCapture.shoot(context: android.content.Context): Bitmap = suspendCancellableCoroutine { wait ->
     takePicture(
-        context.mainExecutor,
+        Dispatchers.Default.asExecutor(),
         object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
                 val result = runCatching {
@@ -254,7 +258,7 @@ private suspend fun ImageCapture.shoot(context: android.content.Context): Bitmap
 }
 
 @Composable
-private fun Finder(target: ScanTarget, onShot: (suspend () -> Bitmap) -> Unit, onPick: () -> Unit, onManual: () -> Unit, onClose: () -> Unit) {
+private fun Finder(target: ScanTarget, shooting: Boolean, onShot: (suspend () -> Bitmap) -> Unit, onPick: () -> Unit, onManual: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
@@ -302,13 +306,13 @@ private fun Finder(target: ScanTarget, onShot: (suspend () -> Bitmap) -> Unit, o
             }
             Spacer(Modifier.weight(1f))
             Text(
-                if (broken) "カメラを使えません。写真を選ぶか、手で入れてください" else target.hint,
+                if (broken) "カメラを使えません。写真を選ぶか、手で入れてください" else if (shooting) "撮っています。動かさないでください" else target.hint,
                 style = textStyle(14, FontWeight.Bold), color = Light, textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 24.dp).clip(CircleShape).background(Shade.copy(alpha = 0.72f)).padding(horizontal = 16.dp, vertical = 8.dp),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Side("写真を選ぶ", R.drawable.ic_photo, onPick, Modifier.weight(1f))
-                Shutter(camera != null) {
+                Shutter(camera != null && !shooting) {
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     onShot { capture.shoot(context) }
                 }

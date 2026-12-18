@@ -63,6 +63,10 @@ import io.github.kotaooka.carlog.ui.theme.CarTheme
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import io.github.kotaooka.carlog.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 
 private val idArgument = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L })
 
@@ -78,6 +82,8 @@ fun AppNav(vm: CarViewModel) {
     val message by vm.message.collectAsStateWithLifecycle()
     val pending by vm.pendingImport.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    var linkNext by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     val c = CarTheme.colors
 
     LaunchedEffect(message) {
@@ -95,7 +101,7 @@ fun AppNav(vm: CarViewModel) {
     }
     val startTrip = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            TripService.connected(context, "手動")
+            TripService.connected(context, TripService.MANUAL)
         } else {
             tell("位置情報の「正確」を許可すると、記録できます")
         }
@@ -130,8 +136,8 @@ fun AppNav(vm: CarViewModel) {
                     vm.setPlacesOn(places)
                 },
                 onDone = { link ->
+                    linkNext = link
                     vm.setWelcomed()
-                    if (link) scope.launch { go("car") }
                 },
             )
         } else if (data.loaded) {
@@ -176,9 +182,11 @@ fun AppNav(vm: CarViewModel) {
                             back = ::back,
                             record = { due ->
                                 val odometer = data.odometer
-                                if (odometer == null) go("maintenance?id=-1&item=${due.item.id}") else {
+                                if (odometer == null) go("maintenance?id=-1&item=${due.item.id}") else if (!saving) {
+                                    saving = true
                                     val record = MaintenanceRecord(0, data.today, odometer.km, 0, "", listOf(due.item.id))
                                     vm.saveRecord(record, !odometer.estimated) { id ->
+                                        saving = false
                                         scope.launch {
                                             snackbar.currentSnackbarData?.dismiss()
                                             val result = snackbar.showSnackbar("${due.item.name}を記録しました", "元に戻す", duration = SnackbarDuration.Long)
@@ -195,7 +203,7 @@ fun AppNav(vm: CarViewModel) {
                     )
                 }
                 composable("trip?id={id}", idArgument) { entry ->
-                    val trip = data.trips.firstOrNull { it.id == entry.id() }
+                    val trip = data.trips.firstOrNull { it.id == entry.arguments?.getLong("id") }
                     if (trip != null) {
                         TripScreen(data, trip, remember(trip.id) { vm.path(trip.id) }, { spot, name -> vm.namePlace(spot, name) }, {
                             vm.deleteTrip(trip)
@@ -227,8 +235,10 @@ fun AppNav(vm: CarViewModel) {
                     FuelEditScreen(
                         data, entry.id(), entry.arguments?.getBoolean("camera") == true,
                         onSave = { e, measured ->
-                            vm.saveFuel(e, measured)
-                            tell("給油を保存しました")
+                            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                                vm.saveFuel(e, measured)
+                                tell("給油を保存しました")
+                            }
                         },
                         onDelete = {
                             vm.deleteFuel(it)
@@ -241,9 +251,11 @@ fun AppNav(vm: CarViewModel) {
                     MaintenanceEditScreen(
                         data, entry.id(), entry.id("item"),
                         onSave = { r, measured ->
-                            vm.saveRecord(r, measured)
-                            tell("整備を保存しました")
-                            askOnce()
+                            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                                vm.saveRecord(r, measured)
+                                tell("整備を保存しました")
+                                askOnce()
+                            }
                         },
                         onDelete = {
                             vm.deleteRecord(it)
@@ -252,6 +264,13 @@ fun AppNav(vm: CarViewModel) {
                         onClose = ::back,
                     )
                 }
+            }
+        }
+        if (data.loaded && data.welcomed && linkNext) {
+            LaunchedEffect(Unit) {
+                nav.currentBackStackEntryFlow.first()
+                nav.navigate("car") { launchSingleTop = true }
+                linkNext = false
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp)) { shown ->

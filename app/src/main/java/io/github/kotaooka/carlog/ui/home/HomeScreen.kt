@@ -193,6 +193,10 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
                 scene = null
                 return@LaunchedEffect
             }
+            if (t.from == null) {
+                scene = null
+                return@LaunchedEffect
+            }
             val full = pathOf(t.id).first { it.isNotEmpty() }.map { GeoPoint(it.lat, it.lon) }
             val points = MapFit.thin(full, 300)
             val bearing = ((MapFit.heading(full) ?: CAR_NOSE) - CAR_NOSE + 360) % 360
@@ -334,9 +338,9 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             HomeFoot(
                 data, nearest, hookX, actions,
                 onParking = {
-                    if (data.trips.isEmpty()) actions.tell("走行を記録すると、停めた場所がここに出ます")
+                    if (data.trips.none { it.to != null }) actions.tell("走行を記録すると、停めた場所がここに出ます")
                     else {
-                        chosen = data.trips.first().id
+                        chosen = data.trips.first { it.to != null }.id
                         parked = true
                         scope.launch { settle(1f) }
                     }
@@ -353,6 +357,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             }
             val note = when {
                 data.trips.isEmpty() -> "走行を記録すると、通った道がここに出ます"
+                trip != null && trip.from == null -> "この走行には、通った道の記録がありません"
                 !data.mapOn -> "地図は出していません。設定で出せます"
                 mapState == MapState.FAILED -> "通信できないため、地図を出せません"
                 else -> null

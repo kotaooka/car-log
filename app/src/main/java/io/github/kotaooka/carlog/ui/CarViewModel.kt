@@ -27,6 +27,7 @@ import io.github.kotaooka.carlog.data.drive.Spot
 import io.github.kotaooka.carlog.data.drive.Trip
 import io.github.kotaooka.carlog.domain.Odometer
 import io.github.kotaooka.carlog.domain.OdometerEstimate
+import io.github.kotaooka.carlog.domain.OdometerReading
 import io.github.kotaooka.carlog.domain.TripSummary
 import kotlinx.coroutines.flow.flowOn
 
@@ -39,6 +40,7 @@ data class AppData(
     val today: LocalDate = LocalDate.now(),
     val intervalsReviewed: Boolean = true,
     val odometer: Odometer? = null,
+    val readings: List<OdometerReading> = emptyList(),
     val tankLiters: Int? = null,
     val summaries: List<TripSummary> = emptyList(),
     val trips: List<Trip> = emptyList(),
@@ -46,6 +48,13 @@ data class AppData(
     val placesOn: Boolean = false,
     val welcomed: Boolean = true,
 )
+
+private fun withoutPaths(trips: List<Trip>, summaries: List<TripSummary>): List<Trip> {
+    val known = trips.map { it.startedAtMs }.toSet()
+    val rest = summaries.filter { it.startedAtMs !in known }
+    if (rest.isEmpty()) return trips
+    return (trips + rest.map { Trip(-it.startedAtMs, it.startedAtMs, it.endedAtMs, it.meters, null, null) }).sortedByDescending { it.startedAtMs }
+}
 
 private data class Switches(val car: String, val reviewed: Boolean, val tank: Int?, val map: Boolean, val places: Boolean)
 
@@ -62,8 +71,8 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         today,
     ) { (fuel, records, items), (readings, summaries, trips), s, welcomed, day ->
         AppData(
-            true, s.car, fuel, records, items, day, s.reviewed, OdometerEstimate.of(readings, summaries),
-            s.tank, summaries, trips, s.map, s.places, welcomed,
+            true, s.car, fuel, records, items, day, s.reviewed, OdometerEstimate.of(readings, summaries), readings,
+            s.tank, summaries, withoutPaths(trips, summaries), s.map, s.places, welcomed,
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppData())
 
@@ -73,6 +82,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshToday() {
         today.value = LocalDate.now()
+        getApplication<CarLogApp>().catchUp()
     }
 
     fun saveFuel(e: FuelEntry, measured: Boolean) = viewModelScope.launch { repository.saveFuel(e, measured) }
@@ -107,15 +117,15 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     val pendingImport = MutableStateFlow<Snapshot?>(null)
 
     fun exportTo(uri: Uri, withPaths: Boolean) = viewModelScope.launch {
-        val text = withContext(Dispatchers.Default) {
-            val s = repository.snapshot()
-            BackupCodec.encode(if (withPaths) s.copy(drive = drive.snapshot()) else s, LocalDateTime.now().withNano(0).toString())
-        }
         val ok = withContext(Dispatchers.IO) {
             val resolver = getApplication<Application>().contentResolver
-            listOf("wt", "w").any { mode ->
-                runCatching { resolver.openOutputStream(uri, mode)!!.use { it.write(text.toByteArray(Charsets.UTF_8)) } }.isSuccess
-            }
+            runCatching {
+                val s = repository.snapshot().let { if (withPaths) it.copy(drive = drive.snapshot()) else it }
+                val now = LocalDateTime.now().withNano(0).toString()
+                listOf("wt", "w").any { mode ->
+                    runCatching { resolver.openOutputStream(uri, mode)!!.buffered().use { BackupCodec.write(s, now, it) } }.isSuccess
+                }
+            }.getOrDefault(false)
         }
         message.value = if (ok) "書き出しました" else "書き出せませんでした。保存先を選び直してください"
     }
@@ -126,7 +136,14 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
                 getApplication<Application>().contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
             }.getOrNull()
         }
-        when (val r = text?.let { BackupCodec.decode(it) } ?: BackupResult.Error(BackupCodec.MSG_BROKEN)) {
+        val read = withContext(Dispatchers.Default) {
+            try {
+                text?.let { BackupCodec.decode(it) }
+            } catch (e: OutOfMemoryError) {
+                BackupResult.Error("ファイルが大きすぎて読み込めませんでした。今のデータはそのままです")
+            }
+        }
+        when (val r = read ?: BackupResult.Error(BackupCodec.MSG_BROKEN)) {
             is BackupResult.Ok -> pendingImport.value = r.snapshot
             is BackupResult.Error -> message.value = r.message
         }
@@ -135,13 +152,12 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmImport() = viewModelScope.launch {
         val s = pendingImport.value ?: return@launch
         pendingImport.value = null
-        message.value = if (runCatching {
-                repository.replaceAll(s)
-                s.trips?.let { drive.restore(it, s.drive) }
-            }.isSuccess) {
-            "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
-        } else {
-            "読み込めませんでした。今のデータはそのままです。${BackupCodec.MSG_BROKEN}"
+        message.value = withContext(Dispatchers.Default) {
+            when {
+                runCatching { repository.replaceAll(s) }.isFailure -> "読み込めませんでした。今のデータはそのままです。${BackupCodec.MSG_BROKEN}"
+                runCatching { s.trips?.let { drive.restore(it, s.drive) } }.isFailure -> "給油と整備は読み込みましたが、通った道は読み込めませんでした。端末の空き容量を確かめて、もう一度読み込んでください"
+                else -> "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
+            }
         }
     }
 

@@ -106,7 +106,9 @@ fun TripScreen(data: AppData, trip: Trip, path: Flow<List<Fix>>, onName: (Spot, 
             RoundButton("この走行を消す", { deleting = true }) { Glyph(R.drawable.ic_trash) }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bottomPx = it.height }) {
-            if (data.mapOn) {
+            if (trip.from == null) {
+                Text("この走行には、通った道の記録がありません", style = textStyle(13), color = c.sub, modifier = Modifier.align(Alignment.CenterHorizontally).padding(12.dp))
+            } else if (data.mapOn) {
                 Text(MAP_CREDIT, maxLines = 1, style = textStyle(10).capped(1.2f), color = c.sub, modifier = Modifier.align(Alignment.End).background(c.land.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 4.dp))
             } else {
                 Text("地図は出していません。設定で出せます", style = textStyle(12), color = c.sub, modifier = Modifier.align(Alignment.CenterHorizontally).padding(6.dp))
@@ -126,7 +128,7 @@ fun TripScreen(data: AppData, trip: Trip, path: Flow<List<Fix>>, onName: (Spot, 
                     }
                 }
                 trip.from?.let { End("出発", trip.startedAtMs, it, false) { naming = "from" } }
-                HorizontalDivider(color = c.track, modifier = Modifier.padding(start = 34.dp))
+                if (trip.from != null) HorizontalDivider(color = c.track, modifier = Modifier.padding(start = 34.dp))
                 trip.to?.let { End("到着", trip.endedAtMs, it, true) { naming = "to" } }
             }
         }

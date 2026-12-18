@@ -84,4 +84,13 @@ class OdometerEstimateTest {
         assertEquals(now, OdometerEstimate.readingTime(LocalDate.of(2026, 12, 19), now, tokyo))
         assertEquals(1_797_606_000_000L, OdometerEstimate.readingTime(LocalDate.of(2026, 12, 18), now, tokyo))
     }
+
+    @Test
+    fun `過去の時点の推定は、その後の走行とメーターの値を含めない`() {
+        val readings = listOf(OdometerReading(0, 1_000), OdometerReading(20 * hour, 1_300))
+        val trips = listOf(trip(2, 100.0), trip(12, 200.0))
+        assertEquals(Odometer(1_100, true), OdometerEstimate.of(readings, trips, 10 * hour))
+        assertEquals(Odometer(1_000, false), OdometerEstimate.of(readings, trips, 1 * hour))
+        assertEquals(null, OdometerEstimate.of(readings.drop(1), trips, 10 * hour))
+    }
 }

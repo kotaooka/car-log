@@ -7,6 +7,7 @@ import io.github.kotaooka.carlog.data.Settings
 import io.github.kotaooka.carlog.data.drive.DriveDatabase
 import io.github.kotaooka.carlog.data.drive.DriveStore
 import io.github.kotaooka.carlog.drive.PlaceLookup
+import io.github.kotaooka.carlog.drive.TripService
 import io.github.kotaooka.carlog.notify.DueNotifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,13 @@ class CarLogApp : Application() {
         scope.launch {
             repository.addTrips(drive.summaries())
             if (repository.settings.placesOn.value) drive.lookUpPlaces(find = PlaceLookup(this@CarLogApp)::find)
+        }
+    }
+
+    fun catchUp() {
+        scope.launch {
+            TripService.closeStopped(this@CarLogApp)
+            syncTrips()
         }
     }
 

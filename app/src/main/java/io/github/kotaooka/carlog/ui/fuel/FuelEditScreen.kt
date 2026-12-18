@@ -58,6 +58,7 @@ import io.github.kotaooka.carlog.domain.FuelEconomy
 import io.github.kotaooka.carlog.domain.FuelMath
 import io.github.kotaooka.carlog.domain.Input
 import io.github.kotaooka.carlog.domain.OdometerCheck
+import io.github.kotaooka.carlog.domain.OdometerEstimate
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.receipt.OdometerParser
 import io.github.kotaooka.carlog.domain.receipt.ReceiptParser
@@ -82,6 +83,7 @@ import io.github.kotaooka.carlog.ui.theme.textStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.ZoneId
 
 private class Scan(val photo: Bitmap, val result: ReceiptResult)
 
@@ -102,11 +104,10 @@ fun FuelEditScreen(
 ) {
     val c = CarTheme.colors
     val original = editId?.let { id -> data.fuel.firstOrNull { it.id == id } }
-    val guess = data.odometer?.km
     var shooting by rememberSaveable { mutableStateOf(if (startWithCamera) ScanTarget.RECEIPT else null) }
     var scan by remember { mutableStateOf<Scan?>(null) }
     var epochDay by rememberSaveable { mutableLongStateOf(original?.date?.toEpochDay() ?: data.today.toEpochDay()) }
-    var odo by rememberSaveable { mutableStateOf((original?.odometerKm ?: guess)?.let { Fmt.km(it) } ?: "") }
+    var odo by rememberSaveable { mutableStateOf(original?.odometerKm?.let { Fmt.km(it) } ?: "") }
     var odoTouched by rememberSaveable { mutableStateOf(false) }
     var liters by rememberSaveable { mutableStateOf(original?.let { Input.litersText(it.centiliters) } ?: "") }
     var unit by rememberSaveable { mutableStateOf("") }
@@ -119,6 +120,11 @@ fun FuelEditScreen(
     var leaving by rememberSaveable { mutableStateOf(false) }
 
     val date = LocalDate.ofEpochDay(epochDay)
+    val estimate = remember(epochDay, data.today, data.readings, data.summaries) {
+        if (date >= data.today) data.odometer else OdometerEstimate.of(data.readings, data.summaries, date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
+    }
+    val guess = estimate?.km
+    if (original == null && !odoTouched) odo = guess?.let { Fmt.km(it) } ?: ""
     val km = Input.wholeNumber(odo)
     val cl = Input.centiliters(liters)?.takeIf { it > 0 }
     val deci = Input.deciYen(unit)?.takeIf { it > 0 }
@@ -126,7 +132,7 @@ fun FuelEditScreen(
     val yen = typedYen ?: if (cl != null && deci != null && price.isBlank()) FuelMath.totalYen(cl, deci) else null
     val previous = OdometerCheck.previousKm(data.fuel, data.records, date, excludeFuelId = original?.id)
     val below = km != null && OdometerCheck.isBelowPrevious(km, previous)
-    val behind = original == null && odoTouched && km != null && !below && data.odometer?.estimated == true && date == data.today && km < data.odometer.km - 5
+    val behind = original == null && odoTouched && km != null && !below && estimate?.estimated == true && km < estimate.km - 5
     val draft = if (km != null && cl != null && yen != null) FuelEntry(original?.id ?: 0, date, km, cl, yen, full, memo.trim()) else null
     val economy = draft?.let { FuelEconomy.kmPerLIfSaved(data.fuel, it) }
     val changed = if (original != null) {
@@ -231,14 +237,14 @@ fun FuelEditScreen(
                 InputLine(
                     "総走行距離", odo, { odo = digits(it); odoTouched = true; doubts = doubts - Cell.ODOMETER }, "km",
                     hint = when {
-                        km != null && previous != null && !below -> "前回から ${Fmt.km(km - previous)} km" + if (!odoTouched && original == null && data.odometer?.estimated == true) "（推定の値）" else ""
+                        km != null && previous != null && !below -> "前回から ${Fmt.km(km - previous)} km" + if (!odoTouched && original == null && estimate?.estimated == true) "（推定の値）" else ""
                         previous != null -> "前回は ${Fmt.km(previous)} km です"
                         else -> "メーターの値を入れてください"
                     },
                     warning = when {
                         below -> "前回の ${Fmt.km(previous!!)} km より小さい値です。合っているか確かめてください"
                         Cell.ODOMETER in doubts -> "自信がありません。メーターと見比べてください"
-                        behind -> "推定の ${Fmt.km(data.odometer!!.km)} km より小さい値です。合っているか確かめてください"
+                        behind -> "推定の ${Fmt.km(estimate!!.km)} km より小さい値です。合っているか確かめてください"
                         else -> null
                     },
                     error = if (tried && km == null) "数字で入れてください（例：48,746）" else null,
@@ -257,7 +263,7 @@ fun FuelEditScreen(
                 {
                     tried = true
                     if (draft != null) {
-                        onSave(draft, odoTouched || original == null && data.odometer?.estimated == false)
+                        onSave(draft, odoTouched || original == null && estimate?.estimated == false)
                         onClose()
                     }
                 },

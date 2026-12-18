@@ -16,10 +16,10 @@ object OdometerEstimate {
     const val MAX_FACTOR = 1.1
     const val MIN_CHECK_KM = 50.0
 
-    fun of(readings: List<OdometerReading>, trips: List<TripSummary>): Odometer? {
-        val sorted = readings.sortedWith(compareBy({ it.atMs }, { it.km }))
+    fun of(readings: List<OdometerReading>, trips: List<TripSummary>, untilMs: Long = Long.MAX_VALUE): Odometer? {
+        val sorted = readings.filter { it.atMs <= untilMs }.sortedWith(compareBy({ it.atMs }, { it.km }))
         val last = sorted.lastOrNull() ?: return null
-        val added = (kmBetween(trips, last.atMs, Long.MAX_VALUE) * factor(sorted, trips)).roundToInt()
+        val added = (kmBetween(trips, last.atMs, untilMs) * factor(sorted, trips)).roundToInt()
         return Odometer(last.km + added, added > 0)
     }
 

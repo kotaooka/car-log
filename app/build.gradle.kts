@@ -72,6 +72,9 @@ ksp {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.guava) { because("GHSA-xxph-c9ww-hj94") }
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

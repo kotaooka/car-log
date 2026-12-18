@@ -112,6 +112,15 @@ class BackupCodecTest {
     }
 
     @Test
+    fun `ファイルへ書き出した内容も、道の有り無しのどちらでも元に戻る`() {
+        for (s in listOf(second, second.copy(drive = drive))) {
+            val out = java.io.ByteArrayOutputStream()
+            BackupCodec.write(s, "2026-12-19T09:00:00", out)
+            assertEquals(s, (BackupCodec.decode(out.toString("UTF-8")) as BackupResult.Ok).snapshot)
+        }
+    }
+
+    @Test
     fun `v1 のファイルでは走行を無しではなく不明として読む`() {
         val v1 = """{"app":"io.github.kotaooka.carlog","formatVersion":1,"carName":"a","fuel":[{"id":1,"date":"2026-01-02","odometerKm":100,"liters":30.5,"priceYen":5000,"fullTank":true}]}"""
         val back = (BackupCodec.decode(v1) as BackupResult.Ok).snapshot

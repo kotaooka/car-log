@@ -90,10 +90,10 @@ interface DriveDao {
     fun path(tripId: Long): Flow<List<TripPointEntity>>
 
     @Query("SELECT tripId, lat, lon FROM trip_point WHERE id IN (SELECT MIN(p.id) FROM trip_point p JOIN trip t ON t.id = p.tripId WHERE t.endedAtMs IS NOT NULL GROUP BY p.tripId)")
-    fun starts(): Flow<List<TripEnd>>
+    suspend fun starts(): List<TripEnd>
 
     @Query("SELECT tripId, lat, lon FROM trip_point WHERE id IN (SELECT MAX(p.id) FROM trip_point p JOIN trip t ON t.id = p.tripId WHERE t.endedAtMs IS NOT NULL GROUP BY p.tripId)")
-    fun ends(): Flow<List<TripEnd>>
+    suspend fun ends(): List<TripEnd>
 
     @Query("UPDATE trip SET startPlace = :name WHERE id = :id")
     suspend fun setStartPlace(id: Long, name: String)
