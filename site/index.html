@@ -35,7 +35,6 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
 <a class="brand" href="./"><img src="img/icon.svg" width="36" height="36" alt="">car-log</a>
 <nav aria-label="ページ内">
 <a href="#fuel">できること</a>
-<a href="#privacy">送信するもの</a>
 <a href="#start">使い始める</a>
 </nav>
 <button class="theme" type="button" id="theme"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2v14a7 7 0 0 1 0-14z"/></svg><span id="theme-name">端末に合わせる</span></button>
@@ -142,24 +141,6 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
 <li><b>書き出しと読み込み</b>全部の記録をファイルに残し、機種変更先へ移せます</li>
 <li><b>Bluetooth の無い車</b>走行の一覧から、手で記録を始められます</li>
 </ul>
-</section>
-
-<section class="privacy" id="privacy">
-<div class="wrap">
-<div class="words">
-<h2>記録は端末の中に。通信するのは次のときだけ</h2>
-<p>会員登録はありません。給油・整備・通った道の内容を、開発者が受け取ることもありません。</p>
-</div>
-<div>
-<dl>
-<div><dt>地図を出すとき</dt><dd>表示する範囲の地図の番号を OpenFreeMap に送ります。設定で切れます</dd></div>
-<div><dt>地名を出すとき</dt><dd>出発地と到着地の位置を、端末の地名検索（多くは Google）に送ります。設定で切れます</dd></div>
-<div><dt>写真を読み取るとき</dt><dd>機種や処理時間などの利用情報を、読み取りの部品（ML Kit）が Google に送ります。写真と読み取った内容は送りません</dd></div>
-<div><dt>駐車位置を地図アプリで開くとき</dt><dd>その場所を、端末の地図アプリに渡します</dd></div>
-</dl>
-<p class="note">端末の Google バックアップが有効なら、給油や整備の記録はそこにも入ります。通った道と場所は入れません。</p>
-</div>
-</div>
 </section>
 
 <section class="start wrap" id="start">
