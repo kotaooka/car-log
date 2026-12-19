@@ -111,6 +111,7 @@ import io.github.kotaooka.carlog.ui.theme.numStyle
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import io.github.kotaooka.carlog.ui.turn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -172,7 +173,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
     val haptic = LocalHapticFeedback.current
     var wasOpen by rememberSaveable { mutableStateOf(false) }
     val startOpen = remember { wasOpen }
-    val p = remember { Animatable(if (startOpen) 1f else 0f) }
+    val p = remember { Animatable(if (startOpen) 1f else 0f).apply { updateBounds(0f, 1f) } }
     val pull = remember { Pull() }
     val opening by remember { derivedStateOf { p.targetValue > 0f } }
     val isOpen = remember { derivedStateOf { p.targetValue > 0.5f } }
@@ -194,9 +195,10 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
     val insight = remember(data, read) { insights(data).firstOrNull { it.key !in read } }
 
     suspend fun settle(target: Float, velocity: Float = 0f) {
-        if (target != p.targetValue || p.value != target) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        val changed = wasOpen != (target == 1f)
+        if (changed) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         wasOpen = target == 1f
-        scope.launch {
+        if (changed) scope.launch {
             pitch.animateTo(if (target == 1f) 1.1f else -1.1f, tween(130))
             pitch.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 120f))
         }
@@ -204,7 +206,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
         if (target == 0f && parked) parked = false
     }
     fun toggle() = scope.launch { settle(if (p.targetValue > 0.5f) 0f else 1f) }
-    fun dragBy(px: Float) = scope.launch { p.snapTo((p.value - px / pull.range).coerceIn(0f, 1f)) }
+    fun dragBy(px: Float) = scope.launch(start = CoroutineStart.UNDISPATCHED) { p.snapTo((p.value - px / pull.range).coerceIn(0f, 1f)) }
     suspend fun release(velocityPx: Float) {
         val v = -velocityPx / pull.range
         settle(if (p.value + v * 0.18f > 0.5f) 1f else 0f, v)
