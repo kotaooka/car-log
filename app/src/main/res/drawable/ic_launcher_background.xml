@@ -2,8 +2,8 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:pathData="M0 0h108v108H0z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="18" android:startY="18" android:endX="90" android:endY="90" android:startColor="#FF3A80FF" android:endColor="#FF0B2F90" />
+            <gradient android:type="linear" android:startX="40" android:startY="14" android:endX="68" android:endY="96" android:startColor="#FF4A86FF" android:endColor="#FF1443C6" />
         </aapt:attr>
     </path>
-    <path android:pathData="M-6 40 38 18 70 -6M-6 70 24 56 50 -6M66 114 84 78 114 60M44 114 70 92 114 84M84 78 60 60M24 56 46 74" android:strokeColor="#1FFFFFFF" android:strokeWidth="3" android:fillColor="#00000000" />
+    <path android:pathData="M0 73.19H108V108H0Z" android:fillColor="#FF0B2684" />
 </vector>

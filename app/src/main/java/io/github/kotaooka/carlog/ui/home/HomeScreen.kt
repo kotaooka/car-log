@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -140,6 +141,15 @@ private data class Scene(val tripId: Long, val points: List<GeoPoint>, val beari
     val car: GeoPoint get() = points.last()
 }
 
+private class Pull {
+    var range = 1f
+}
+
+internal fun Modifier.placedWhile(shown: () -> Boolean) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) { if (shown()) placeable.place(0, 0) }
+}
+
 private const val HOME_TILT = 54.0
 private const val HOME_ZOOM = 17.0
 private const val CAR_SIZE = 444f
@@ -161,7 +171,11 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     var wasOpen by rememberSaveable { mutableStateOf(false) }
-    val p = remember { Animatable(if (wasOpen) 1f else 0f) }
+    val startOpen = remember { wasOpen }
+    val p = remember { Animatable(if (startOpen) 1f else 0f) }
+    val pull = remember { Pull() }
+    val opening by remember { derivedStateOf { p.targetValue > 0f } }
+    val isOpen = remember { derivedStateOf { p.targetValue > 0.5f } }
     val pitch = remember { Animatable(0f) }
     val swap = remember { Animatable(1f) }
     val drawn = remember { Animatable(1f) }
@@ -172,14 +186,34 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
     var footPx by remember { mutableFloatStateOf(0f) }
     var grabPx by remember { mutableFloatStateOf(0f) }
     var mapState by remember { mutableStateOf(MapState.LOADING) }
-    val frames = rememberFrames(CAR_TURN, if (wasOpen) CAR_TURN.base.lastIndex else 0, wait = true, next = AFTER_HOME)
+    val frames = rememberFrames(CAR_TURN, if (startOpen) CAR_TURN.base.lastIndex else 0, wait = true, next = AFTER_HOME)
 
     val trip = data.trips.firstOrNull { it.id == chosen } ?: data.trips.firstOrNull()
     val dueList = remember(data) { MaintenanceDue.sortForHome(dues(data)) }
     val nearest = dueList.firstOrNull { it.recorded }
     val insight = remember(data, read) { insights(data).firstOrNull { it.key !in read } }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.bg).clip(RoundedCornerShape(0.dp))) {
+    suspend fun settle(target: Float, velocity: Float = 0f) {
+        if (target != p.targetValue || p.value != target) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        wasOpen = target == 1f
+        scope.launch {
+            pitch.animateTo(if (target == 1f) 1.1f else -1.1f, tween(130))
+            pitch.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 120f))
+        }
+        p.animateTo(target, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 95f, visibilityThreshold = 0.0006f), velocity)
+        if (target == 0f && parked) parked = false
+    }
+    fun toggle() = scope.launch { settle(if (p.targetValue > 0.5f) 0f else 1f) }
+    fun dragBy(px: Float) = scope.launch { p.snapTo((p.value - px / pull.range).coerceIn(0f, 1f)) }
+    suspend fun release(velocityPx: Float) {
+        val v = -velocityPx / pull.range
+        settle(if (p.value + v * 0.18f > 0.5f) 1f else 0f, v)
+    }
+
+    val drag = rememberDraggableState { dragBy(it) }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(c.bg).clip(RoundedCornerShape(0.dp)).draggable(drag, Orientation.Vertical, onDragStopped = { release(it) }),
+    ) {
         val w = maxWidth.value
         val h = maxHeight.value
         val d = density.density
@@ -194,7 +228,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
         val carScale = minOf(w / 412f, (footTop - 43f - header - 8f) / 119f).coerceIn(0.35f, 1.5f)
         val homeX = w / 2
         val homeY = footTop - 43f * carScale.coerceAtMost(1f)
-        val range = (peek - open) * d
+        pull.range = (peek - open) * d
 
         var scene by remember { mutableStateOf<Scene?>(null) }
         var before by remember { mutableStateOf<Scene?>(null) }
@@ -247,23 +281,6 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             }
         }
 
-        suspend fun settle(target: Float, velocity: Float = 0f) {
-            if (target != p.targetValue || p.value != target) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-            wasOpen = target == 1f
-            scope.launch {
-                pitch.animateTo(if (target == 1f) 1.1f else -1.1f, tween(130))
-                pitch.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 120f))
-            }
-            p.animateTo(target, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 95f, visibilityThreshold = 0.0006f), velocity)
-            if (target == 0f && parked) parked = false
-        }
-        fun toggle() = scope.launch { settle(if (p.targetValue > 0.5f) 0f else 1f) }
-        fun dragBy(px: Float) = scope.launch { p.snapTo((p.value - px / range).coerceIn(0f, 1f)) }
-        suspend fun release(velocityPx: Float) {
-            val v = -velocityPx / range
-            settle(if (p.value + v * 0.18f > 0.5f) 1f else 0f, v)
-        }
-
         fun showParking() {
             if (data.trips.none { it.to != null }) actions.tell("走行を記録すると、停めた場所がここに出ます")
             else {
@@ -283,7 +300,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             snapshotFlow { p.value > 0.3f }.drop(1).collect { if (it && drawn.value == 1f && !drawn.isRunning && !wasOpen) drawn.snapTo(1f) }
         }
 
-        PredictiveBackHandler(enabled = p.targetValue > 0f) { progress ->
+        PredictiveBackHandler(enabled = opening) { progress ->
             try {
                 progress.collect { p.snapTo(1f - it.progress * 0.22f) }
                 settle(0f)
@@ -366,8 +383,9 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             }
         }
 
+        val homeShown by remember { derivedStateOf { p.value < 0.4f } }
         val homeAlpha by remember { derivedStateOf { 1f - smooth(0.04f, 0.4f, p.value) } }
-        if (homeAlpha > 0f) {
+        Box(Modifier.fillMaxSize().placedWhile { homeShown }) {
             HomeTop(data, live, insight, actions, Modifier.graphicsLayer { alpha = homeAlpha; translationY = -18f * d * p.value }.onSizeChanged { headerPx = it.height.toFloat() })
             HomeFoot(
                 data, nearest, hookX, actions,
@@ -375,8 +393,9 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
                 modifier = Modifier.offset(y = footTop.dp).graphicsLayer { alpha = homeAlpha; translationY = 26f * d * p.value }.onSizeChanged { footPx = it.height.toFloat() },
             )
         }
+        val tripShown by remember { derivedStateOf { p.value > 0.55f } }
         val tripAlpha by remember { derivedStateOf { smooth(0.55f, 0.95f, p.value) } }
-        if (tripAlpha > 0f) {
+        Box(Modifier.fillMaxSize().placedWhile { tripShown }) {
             TripTop(trip, parked, data, { scope.launch { settle(0f) } }, actions, Modifier.padding(top = (topBar + 8f).dp).graphicsLayer { alpha = tripAlpha; translationY = 12f * d * (1 - p.value) })
             scene?.let { s ->
                 val name = if (parked) trip?.to?.name else trip?.from?.name
@@ -390,7 +409,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
                 else -> null
             }
             if (note != null) {
-                Text(note, style = textStyle(12), color = c.sub, modifier = Modifier.align(Alignment.TopCenter).offset(y = (open - 34f).dp).alpha(tripAlpha))
+                Text(note, style = textStyle(12), color = c.sub, modifier = Modifier.align(Alignment.TopCenter).offset(y = (open - 34f).dp).graphicsLayer { alpha = tripAlpha })
             }
         }
         if (mapped && mapState == MapState.SHOWN) {
@@ -404,7 +423,6 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             )
         }
 
-        val drag = rememberDraggableState { dragBy(it) }
         Box(
             Modifier
                 .fillMaxWidth()
@@ -414,7 +432,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
                 .background(c.surface),
         ) {
             HomePanel(
-                data = data, dues = dueList, height = (h - open).dp, progress = { p.value }, isOpen = p.targetValue > 0.5f, tab = tab, onTab = { tab = it },
+                data = data, dues = dueList, height = (h - open).dp, progress = { p.value }, isOpen = { isOpen.value }, tab = tab, onTab = { tab = it },
                 chosen = trip?.id, parked = parked,
                 onTrip = {
                     if (it == trip?.id && !parked) actions.trip(it) else {
@@ -423,7 +441,6 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
                     }
                 },
                 onToggle = { toggle() }, onDrag = { dragBy(it) }, onRelease = { release(it) }, onGrabHeight = { grabPx = it }, actions = actions,
-                grab = Modifier.draggable(drag, Orientation.Vertical, onDragStopped = { release(it) }),
             )
         }
     }

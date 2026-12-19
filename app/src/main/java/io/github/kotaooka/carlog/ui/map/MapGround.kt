@@ -1,6 +1,9 @@
 package io.github.kotaooka.carlog.ui.map
 
+import android.content.Context
+import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +29,10 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+
+private class Untouchable(context: Context) : FrameLayout(context) {
+    override fun dispatchTouchEvent(event: MotionEvent) = false
+}
 
 data class MapCamera(val lat: Double, val lon: Double, val zoom: Double, val tilt: Double, val bearing: Double, val focusX: Float, val focusY: Float)
 
@@ -111,5 +118,5 @@ fun MapGround(camera: () -> MapCamera?, onState: (MapState) -> Unit, modifier: M
             )
         }
     }
-    AndroidView({ view }, modifier)
+    AndroidView({ Untouchable(it).apply { addView(view) } }, modifier, onRelease = { it.removeAllViews() })
 }

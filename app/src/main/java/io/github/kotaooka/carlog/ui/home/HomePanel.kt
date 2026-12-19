@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,10 +31,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,8 +77,10 @@ import io.github.kotaooka.carlog.ui.smooth
 import io.github.kotaooka.carlog.ui.theme.CarTheme
 import io.github.kotaooka.carlog.ui.theme.numStyle
 import io.github.kotaooka.carlog.ui.theme.textStyle
+import kotlinx.coroutines.delay
 import java.time.ZoneId
 
+private const val READY_MS = 500L
 private val TABS = listOf("走行", "給油", "整備")
 
 @Composable
@@ -83,7 +89,7 @@ internal fun HomePanel(
     dues: List<Due>,
     height: Dp,
     progress: () -> Float,
-    isOpen: Boolean,
+    isOpen: () -> Boolean,
     tab: Int,
     onTab: (Int) -> Unit,
     chosen: Long?,
@@ -94,10 +100,14 @@ internal fun HomePanel(
     onRelease: suspend (Float) -> Unit,
     onGrabHeight: (Float) -> Unit,
     actions: HomeActions,
-    grab: Modifier,
 ) {
     val c = CarTheme.colors
     val shown by remember { derivedStateOf { progress() > 0.05f } }
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(READY_MS)
+        ready = true
+    }
     val drag by rememberUpdatedState(onDrag)
     val release by rememberUpdatedState(onRelease)
     val nested = remember {
@@ -130,18 +140,12 @@ internal fun HomePanel(
         }
     }
     Column(Modifier.fillMaxWidth().height(height)) {
-        Column(
-            grab.fillMaxWidth()
-                .clickable(interactionSource = null, indication = null, onClickLabel = if (isOpen) "記録を閉じる" else "記録を開く", role = Role.Button, onClick = onToggle)
-                .semantics { stateDescription = if (isOpen) "開いています" else "閉じています" }
-                .onSizeChanged { onGrabHeight(it.height.toFloat()) }
-                .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
-        ) {
+        Grip(isOpen, onToggle, onGrabHeight) {
             Box(Modifier.padding(top = 10.dp, bottom = 12.dp).align(Alignment.CenterHorizontally).size(44.dp, 5.dp).clip(CircleShape).background(c.track))
             Summary(data)
         }
-        if (shown) {
-            Column(Modifier.weight(1f).graphicsLayer { alpha = smooth(0.05f, 0.5f, progress()) }.nestedScroll(nested)) {
+        if (ready || shown) {
+            Column(Modifier.weight(1f).placedWhile { shown }.graphicsLayer { alpha = smooth(0.05f, 0.5f, progress()) }.nestedScroll(nested)) {
                 Row(Modifier.padding(horizontal = 12.dp).selectableGroup()) {
                     TABS.forEachIndexed { i, label -> PanelTab(label, i == tab) { onTab(i) } }
                 }
@@ -158,6 +162,19 @@ internal fun HomePanel(
             }
         }
     }
+}
+
+@Composable
+private fun Grip(isOpen: () -> Boolean, onToggle: () -> Unit, onHeight: (Float) -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val open = isOpen()
+    Column(
+        Modifier.fillMaxWidth()
+            .clickable(interactionSource = null, indication = null, onClickLabel = if (open) "記録を閉じる" else "記録を開く", role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = if (open) "開いています" else "閉じています" }
+            .onSizeChanged { onHeight(it.height.toFloat()) }
+            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+        content = content,
+    )
 }
 
 @Composable
