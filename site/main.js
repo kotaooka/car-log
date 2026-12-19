@@ -173,6 +173,7 @@ function measure() {
   view = { size, cx, cy, side, dpr, narrow, zoom: narrow ? 0.8 : 1.12 };
   map.width = map.height = Math.round(side * dpr);
   map.style.width = map.style.height = `${side}px`;
+  map.style.display = "block";
   map.style.left = `${cx - side / 2}px`;
   map.style.top = `${cy - side / 2}px`;
   root.style.setProperty("--size", `${size}px`);
