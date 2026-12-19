@@ -68,9 +68,9 @@ ol, ul, dl { padding: 0; list-style: none; }
 .stage { position: relative; }
 .pin { position: relative; height: max(100vh, 620px); height: max(100svh, 620px); overflow: hidden; }
 .ground { position: absolute; inset: 0; perspective: 900px; perspective-origin: var(--cx, 66%) 30%; }
-.ground canvas { position: absolute; max-width: none; will-change: transform; }
+.ground canvas { display: none; position: absolute; max-width: none; will-change: transform; }
 .haze { position: absolute; inset: 0; background: linear-gradient(var(--bg) 12%, transparent 62%, transparent 82%, var(--bg)), linear-gradient(90deg, var(--bg) 14%, transparent 60%); }
-.car { position: absolute; left: 0; top: 0; width: var(--size, 900px); aspect-ratio: 1; transform-origin: 0 0; will-change: transform; }
+.car { --first: min(60vw, 108svh, 1060px); position: absolute; left: 0; top: 0; width: var(--size, var(--first)); aspect-ratio: 1; transform: translate(calc(71vw - var(--first) / 2), calc(55svh - var(--first) / 2)); transform-origin: 0 0; will-change: transform; }
 .car > *, .car img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .car canvas { opacity: 0; }
 .car.ready canvas { opacity: 1; }
@@ -78,7 +78,7 @@ ol, ul, dl { padding: 0; list-style: none; }
 .hero, .trip, .paints { position: absolute; left: var(--left); }
 .hero { top: 50%; width: min(46vw, 640px); translate: 0 -62%; display: grid; gap: 20px; }
 .lead { font-size: 1.125rem; max-width: 25em; }
-.paints { bottom: 32px; border: 0; padding: 0; display: flex; flex-wrap: wrap; }
+.paints { min-height: 76px; bottom: 32px; border: 0; padding: 0; display: flex; flex-wrap: wrap; }
 .paints legend { padding: 0; font-weight: 700; font-size: 0.9375rem; }
 .paints legend span { margin-left: 12px; color: var(--sub); }
 .paints label { position: relative; display: grid; place-items: center; width: 52px; height: 48px; translate: -10px 0; cursor: pointer; }
@@ -86,7 +86,7 @@ ol, ul, dl { padding: 0; list-style: none; }
 .paints i { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.75), transparent 42%), var(--c); box-shadow: inset 0 0 0 1px rgb(120 135 150 / 0.6); pointer-events: none; }
 .paints input:checked + i { outline: 3px solid var(--ink); outline-offset: 3px; }
 .paints input:focus-visible + i { outline: 3px solid var(--accent); outline-offset: 5px; }
-html:not(.js) .car { --size: min(58vw, 820px); left: auto; right: 0; top: 60px; }
+html:not(.js) .car { --size: min(58vw, 820px); transform: none; left: auto; right: 0; top: 60px; }
 @media (max-width: 900px) { html:not(.js) .car { --size: min(100vw, 560px); top: 300px; } }
 html:not(.js) .paints, html:not(.js) .theme { display: none; }
 
@@ -162,6 +162,7 @@ footer .note { max-width: 60em; }
 @media (max-width: 900px) {
   .bar nav { display: none; }
   .theme span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .car { --first: min(122vw, 72svh, 760px); transform: translate(calc(50vw - var(--first) / 2), calc(66.5svh - var(--first) / 2)); }
   .haze { background: linear-gradient(var(--bg) 36%, transparent 62%, transparent 80%, var(--bg)); }
   .hero { top: 80px; right: var(--side); width: auto; translate: none; gap: 12px; }
   .lead { font-size: 1rem; line-height: 1.7; }
@@ -178,7 +179,7 @@ footer .note { max-width: 60em; }
 @media (max-width: 560px) {
   .hero .button { padding-inline: 22px; }
   .actions { gap: 4px 18px; }
-  .paints { max-width: 264px; }
+  .paints { max-width: 264px; min-height: 124px; }
   .scan { grid-template-columns: minmax(0, 1fr); }
   .receipt { margin-inline: 12px 40px; }
   .read { margin: -22px 0 0; padding: 40px 22px 14px; border-radius: 28px; }
