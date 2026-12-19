@@ -1,15 +1,13 @@
 package io.github.kotaooka.carlog
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.core.content.ContextCompat
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.kotaooka.carlog.notify.DueNotifications
 import io.github.kotaooka.carlog.ui.AppNav
@@ -20,25 +18,22 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val vm: CarViewModel by viewModels()
 
-    private val askNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) lifecycleScope.launch { DueNotifications.check(applicationContext) }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) Opens.read(intent)?.let { vm.open.value = it }
         setContent {
-            CarLogTheme {
+            val paint by vm.paint.collectAsStateWithLifecycle()
+            CarLogTheme(paint) {
                 AppNav(vm)
             }
         }
-        val settings = vm.repository.settings
-        if (Build.VERSION.SDK_INT >= 33 && !settings.notificationAsked &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            settings.notificationAsked = true
-            askNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Opens.read(intent)?.let { vm.open.value = it }
     }
 
     override fun onResume() {

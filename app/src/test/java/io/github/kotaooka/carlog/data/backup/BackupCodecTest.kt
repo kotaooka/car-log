@@ -1,10 +1,18 @@
 package io.github.kotaooka.carlog.data.backup
 
+import io.github.kotaooka.carlog.data.DriveSnapshot
+import io.github.kotaooka.carlog.data.DriveTrip
 import io.github.kotaooka.carlog.data.Snapshot
+import io.github.kotaooka.carlog.domain.OdometerReading
+import io.github.kotaooka.carlog.domain.TripSummary
+import io.github.kotaooka.carlog.domain.drive.Fix
+import io.github.kotaooka.carlog.domain.drive.NamedPlace
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -37,7 +45,7 @@ class BackupCodecTest {
     fun 書き出したファイルにアプリ名と形式の版が入る() {
         val text = BackupCodec.encode(snapshot, "2026-11-29T09:00:00")
         assertTrue(text.contains("\"app\": \"io.github.kotaooka.carlog\""))
-        assertTrue(text.contains("\"formatVersion\": 1"))
+        assertTrue(text.contains("\"formatVersion\": 2"))
         assertTrue(text.contains("\"liters\": 32.4"))
     }
 
@@ -50,7 +58,7 @@ class BackupCodecTest {
 
     @Test
     fun 新しい版の形式は更新を促す() {
-        val text = BackupCodec.encode(snapshot, "2026-11-29T09:00:00").replace("\"formatVersion\": 1", "\"formatVersion\": 2")
+        val text = BackupCodec.encode(snapshot, "2026-11-29T09:00:00").replace("\"formatVersion\": 2", "\"formatVersion\": 3")
         assertEquals(BackupResult.Error(BackupCodec.MSG_NEWER), BackupCodec.decode(text))
     }
 
@@ -73,5 +81,57 @@ class BackupCodecTest {
         val broken = snapshot.copy(records = listOf(snapshot.records[0].copy(itemIds = listOf(10, 99))))
         val r = BackupCodec.decode(BackupCodec.encode(broken, "2026-11-29T09:00:00")) as BackupResult.Ok
         assertEquals(listOf(10L), r.snapshot.records[0].itemIds)
+    }
+
+    private val drive = DriveSnapshot(
+        trips = listOf(DriveTrip(1_000, 61_000, 889.6, "港区芝", null, listOf(Fix(1_000, 35.1, 139.2, 5f), Fix(61_000, 35.108, 139.2, 8f)))),
+        places = listOf(NamedPlace(0, "家", 35.1, 139.2)),
+    )
+    private val second = snapshot.copy(
+        tankLiters = 43,
+        carPaint = "green",
+        trips = listOf(TripSummary(1_000, 61_000, 889.6)),
+        readings = listOf(OdometerReading(500, 47_000)),
+    )
+
+    @Test
+    fun `2 版は走行の距離とタンクの容量とメーターの値も元に戻る`() {
+        val back = (BackupCodec.decode(BackupCodec.encode(second, "")) as BackupResult.Ok).snapshot
+        assertEquals(second, back)
+    }
+
+    @Test
+    fun `既定の書き出しには道と場所の名前が入らない`() {
+        val text = BackupCodec.encode(second, "")
+        listOf("139.2", "35.1", "港区芝", "家").forEach { assertFalse(it, text.contains(it)) }
+    }
+
+    @Test
+    fun `選んだときは道と場所も元に戻る`() {
+        val back = (BackupCodec.decode(BackupCodec.encode(second.copy(drive = drive), "")) as BackupResult.Ok).snapshot
+        assertEquals(drive, back.drive)
+    }
+
+    @Test
+    fun `ファイルへ書き出した内容も、道の有り無しのどちらでも元に戻る`() {
+        for (s in listOf(second, second.copy(drive = drive))) {
+            val out = java.io.ByteArrayOutputStream()
+            BackupCodec.write(s, "2026-12-19T09:00:00", out)
+            assertEquals(s, (BackupCodec.decode(out.toString("UTF-8")) as BackupResult.Ok).snapshot)
+        }
+    }
+
+    @Test
+    fun `v1 のファイルでは走行を無しではなく不明として読む`() {
+        val v1 = """{"app":"io.github.kotaooka.carlog","formatVersion":1,"carName":"a","fuel":[{"id":1,"date":"2026-01-02","odometerKm":100,"liters":30.5,"priceYen":5000,"fullTank":true}]}"""
+        val back = (BackupCodec.decode(v1) as BackupResult.Ok).snapshot
+        assertEquals(3050, back.fuel.single().centiliters)
+        assertNull(back.trips)
+        assertNull(back.drive)
+    }
+
+    @Test
+    fun `3 版は新しい版として断る`() {
+        assertEquals(BackupResult.Error(BackupCodec.MSG_NEWER), BackupCodec.decode("""{"app":"io.github.kotaooka.carlog","formatVersion":3}"""))
     }
 }

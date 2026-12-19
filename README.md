@@ -1,54 +1,94 @@
 <div align="center">
 
+<img src="docs/icon.svg" width="112" alt="">
+
 <h1>car-log</h1>
 
-<p><b>車 1 台の給油・燃費・整備を記録する Android アプリです。</b></p>
+<p><b>車 1 台の走行・給油・整備を、手間なく残す Android アプリです。</b><br>
+乗れば走行が残り、レシートを撮れば給油が残ります。<br>
+次の整備の時期は、走った距離と日数から数えます。</p>
 
 <p>
 <a href="https://github.com/kotaooka/car-log/releases/latest"><b>ダウンロード（APK）</b></a> ·
 <a href="#できること"><b>できること</b></a> ·
-<a href="#インストール"><b>インストール</b></a>
+<a href="#使い始める"><b>使い始める</b></a> ·
+<a href="#外部への送信"><b>外部への送信</b></a>
 </p>
 
 <p>
-<a href="https://github.com/kotaooka/car-log/releases/latest"><img src="https://img.shields.io/github/v/release/kotaooka/car-log?style=flat&color=3B7A57" alt="Release"></a>
-<img src="https://img.shields.io/badge/Android-APK-3B7A57?style=flat" alt="Android APK">
-<a href="LICENSE"><img src="https://img.shields.io/github/license/kotaooka/car-log?style=flat&color=3B7A57" alt="License"></a>
+<a href="https://github.com/kotaooka/car-log/releases/latest"><img src="https://img.shields.io/github/v/release/kotaooka/car-log?style=flat&color=1443C6" alt="Release"></a>
+<img src="https://img.shields.io/badge/Android-APK-1443C6?style=flat" alt="Android APK">
+<a href="LICENSE"><img src="https://img.shields.io/github/license/kotaooka/car-log?style=flat&color=1443C6" alt="License"></a>
 </p>
 
 <p>
 <img src="docs/screens/home.png" width="160" alt="ホーム">
-<img src="docs/screens/fuel.png" width="160" alt="給油の記録">
-<img src="docs/screens/history.png" width="160" alt="履歴">
-<img src="docs/screens/charts.png" width="160" alt="グラフ">
-<img src="docs/screens/items.png" width="160" alt="整備項目">
+<img src="docs/screens/drive.png" width="160" alt="走行と通った道">
+<img src="docs/screens/fuel.png" width="160" alt="レシートから読み取った給油の確認">
+<img src="docs/screens/care.png" width="160" alt="上から見た車と整備の時期">
 </p>
 
-<p><sub>画面はエミュレーターにサンプルの記録を入れて撮ったものです。</sub></p>
+<p><sub>画面はエミュレーターに架空の記録とレシートを入れて撮ったものです。</sub></p>
 
 </div>
 
-満タン法で燃費を計算し、次の整備（オイル交換・車検など）までの残りの距離と日数を表示します。記録は端末の中に保存し、アプリから外部に送信しません（端末の Google バックアップが有効なら、記録もそのバックアップに含まれます）。
+記録は端末の中に保存します。会員登録や広告はありません。地図・地名・写真の読み取りでは通信します（[外部への送信](#外部への送信)）。
 
 ## できること
 
-- **給油の記録**：日付・総走行距離・給油量・金額・満タンかどうか・メモ。保存する前に、その給油の燃費と単価を表示します
-- **燃費（満タン法）**：満タンから満タンまでの距離 ÷ その間の給油量の合計。途中までの給油も合計に含めます。平均燃費は総距離 ÷ 総給油量です
-- **整備の記録**：日付・総走行距離・行った整備（複数選べる）・費用・メモ
-- **次の整備**：項目ごとに「何 km ごと」「何か月ごと」を決めると、早く来る方までの残りを表示します。車検の満了日や、車のメンテナンスインジケーターに出た次回を直接入れることもできます
-- **お知らせ**：日付で決まる整備の 7 日前と当日の朝 9 時ごろに通知します
-- **グラフ**：燃費の推移と、月ごとの費用（燃料費・整備費）。直近 12 か月
-- **書き出し・読み込み**：全データを JSON ファイルに書き出し、機種変更先などで読み込めます（読み込むと今のデータは置き換わります）
+- **走行の自動記録**：車の Bluetooth とつながると、アプリを開いていなくても距離・時間・通った道・停めた場所を記録し、切れると終わります。3 分以内につなぎ直せば同じ走行として続け、300 m 未満は残しません。Bluetooth の無い車では、走行の一覧の「今すぐ記録を始める」で手動でも記録できます
+- **撮るだけの給油**：レシートを撮ると、日付・給油量・単価・金額を端末の中で読み取って入力欄に入れます。自信の無い欄や、給油量 × 単価と金額が合わない欄には印を付けます。端末にある写真からも、手入力でも記録できます
+- **総走行距離の推定**：最後に入れたメーターの値に、その後の走行を足して進めます。メーターは数字で入れるか、撮って読み取ります
+- **燃費（満タン法）**：満タンから満タンまでの距離 ÷ その間の給油量の合計。途中までの給油も合計に含めます。平均燃費は総距離 ÷ 総給油量です。タンクの容量を入れると、走れる距離も推定します
+- **整備**：真上から見た車の部位を押すと、次の時期までの残りが出ます。項目ごとに「何 km ごと」「何か月ごと」を決めると、早く来る方で数えます。車検の満了日や、車の画面に出た次回を直接入れることもできます
+- **時期の見込みとお知らせ**：最近の走り方から、距離で決まる整備の時期も「1月中旬ごろ」のように見込みます。日付で決まる整備は 7 日前と当日、距離で決まる整備は残り 500 km と次回の距離に着いたときに、朝 9 時ごろかアプリを開いたときに通知します
+- **気づき**：燃費の落ち込み、燃料の残り、もうすぐ来る整備、先月のまとめなどを、あるときだけホームに 1 件出します。全部はグラフの画面で見られます
+- **ウィジェットと近道**：総走行距離と次の整備を端末のホーム画面に出せます（「設定」→「ウィジェットを置く」）。アイコンの長押しから「給油を撮る」「整備を記録」「駐車位置」をすぐ開け、ほかのアプリの共有からレシートの写真を受け取れます
+- **走った道**：これまでに通った道を 1 枚の地図に重ね、年ごとの距離や一番長い走行を出します
+- **地図と地名**：通った道を地図に出し、出発地と到着地を市区町村と町名で示します。「家」などの名前も付けられます
+- **車の色**：10 色から選べます。ボタンや地図の道の線も、車に合う色に変わります
+- **グラフ**：燃費・月ごとの走行距離・月ごとの費用。直近 12 か月。表でも見られます
+- **書き出し・読み込み**：全データを JSON ファイルに書き出し、機種変更先などで読み込めます（読み込むと今のデータは置き換わります）。通った道と場所を含めるかは、書き出すときに選びます。v1 のファイルも読み込めます
+
+<p align="center">
+<img src="docs/screens/charts.png" width="160" alt="燃費と走行距離のグラフ">
+<img src="docs/screens/roads.png" width="160" alt="これまでに走った道を重ねた地図">
+<img src="docs/screens/paint.png" width="160" alt="車の色を選ぶ">
+</p>
+
+### 制限
+
+- 60 分動かないと、車とつながっていても走行を終えます。その後に走り出しても、いったん切れてつながり直すまで記録しません（フェリーや、エンジンをかけたままの長い休憩など）
+- 距離は GPS で測るので、トンネルや立体駐車場では短めに出ることがあります
 
 最初に入っている 12 の整備項目の間隔は、トヨタのガソリン車（ターボなし）の標準的な使い方の目安です（トヨタ公式のアフターサービスの案内による。数値の出ていないワイパーとタイヤは一般的な目安）。悪路や山道が多い使い方では短くなります。お乗りの車の取扱説明書や整備手帳に合わせて「整備項目」で直してください。既定の項目は初回起動のときだけ入るので、使っている途中で版を上げても、入れた間隔は変わりません。
 
+## 外部への送信
+
+| 相手 | 送るもの | いつ・なぜ |
+|---|---|---|
+| [OpenFreeMap](https://openfreemap.org/privacy/) | 表示している範囲の地図の番号と、IP アドレスなど通信に必要な情報 | 地図を出すとき。設定で切れます |
+| 端末の地名検索の提供元（多くは Google） | 出発地と到着地の緯度・経度 | 走行の後、地名を出すため。設定で切れます。名前を付けた場所の近くでは送りません |
+| Google（[ML Kit](https://developers.google.com/ml-kit/android-data-disclosure)） | 機種・アプリの版・インストールごとの識別子・処理時間など。写真と読み取った内容は送りません | 写真の文字を読み取るとき。手入力なら使いません |
+
+駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。それ以外に、給油・整備・通った道の内容は送りません。解析・広告・クラッシュの送信はありません。端末の Google バックアップが有効なら記録もそこに入りますが、通った道・場所・地図の一時保存は入れません（Android 12 以降の端末間の移行には、通った道と場所を含めます）。
+
 ## 動く環境
 
-Android 9（API 28）以降のスマホ。
+Android 9（API 28）以降の、ARM の CPU のスマホ（ほぼすべてのスマホ）。地図と地名のほかは、通信が無くても使えます。
 
-## インストール
+## 使い始める
 
-[Releases](https://github.com/kotaooka/car-log/releases) から `car-log-v<版>.apk` をダウンロードして開くか、PC から adb で入れます。
+1. [Releases](https://github.com/kotaooka/car-log/releases/latest) から `car-log-v<版>.apk` をスマホでダウンロードして開きます。「提供元不明のアプリ」の許可を求められたら、ダウンロードに使ったブラウザに許可します
+2. 最初の案内で、今の総走行距離とタンクの容量を入れ、地図と地名を出すかを選びます。どれも後から変えられます
+3. 走行を自動で記録するなら、案内の最後の「車を選ぶ」で、位置情報などの許可と車の Bluetooth の登録をします。位置情報は「常に許可」が要ります。後から「設定」→「走行の自動記録」でも登録でき、いつでも外せます
+4. 「整備項目」の間隔を、お乗りの車の取扱説明書に合わせて直します。車検の満了日もここで入れます
+
+ホームの画面を上になぞると、走行・給油・整備の一覧が開きます。
+
+新しい版は、同じ手順で上書きできます。データは残り、v1 の記録もそのまま引き継ぎます。
+
+PC から adb で入れるときは、次の 2 つを順に実行します。
 
 ```powershell
 gh release download --repo kotaooka/car-log --pattern "*.apk" --dir .\release --clobber
@@ -58,15 +98,16 @@ gh release download --repo kotaooka/car-log --pattern "*.apk" --dir .\release --
 adb install -r (Get-ChildItem .\release\*.apk | Select-Object -First 1).FullName
 ```
 
-新しい版も同じ手順で上書きでき、データは残ります。
-
 ## 開発
 
-- Kotlin・Jetpack Compose・Room・WorkManager。仕様は [SPEC.md](SPEC.md)、実装計画は [docs/plans/](docs/plans/)、デザインは [design/](design/)
+- Kotlin・Jetpack Compose・Room・WorkManager・CameraX・ML Kit・MapLibre Native。仕様は [SPEC.md](SPEC.md)、実装計画は [docs/plans/](docs/plans/)、デザインは [design/](design/)
 - テスト：`./gradlew test`
+- debug 版はアプリ名が「car-log 試作」で、Release の版とは別のアプリとして並べて入ります（データも別）
 - `version.properties` の版番号を上げた PR を main にマージすると、GitHub Actions が署名済み APK を Release に付けます
 
 ## ライセンス
 
 - アプリ：MIT（[LICENSE](LICENSE)）
-- 書体：[Chakra Petch](https://github.com/m4rc1e/Chakra-Petch)（数字）と [DSEG](https://github.com/keshikan/DSEG)（表示窓の数字）。どちらも SIL Open Font License 1.1。ライセンス文は `app/src/main/assets/licenses/` とアプリの「設定 → ライセンス」にあります
+- 車の絵：MMC Works の「[Generic Sport Coupé Car](https://sketchfab.com/3d-models/820a13c4831c41959ce75e6c2014e882)」（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使い、塗装・ガラス・照明・地面の影を変え、ボンネットを開けた形とエンジンルームを足して、画像に描き出したものです。実在の車種ではありません
+- 地図：[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（ODbL）、[OpenMapTiles](https://openmaptiles.org/)、[OpenFreeMap](https://openfreemap.org/)。描画は [MapLibre Native](https://maplibre.org/)（BSD 2-Clause）
+- 書体：[M PLUS 1p](https://mplusfonts.github.io/) と [Overpass](https://overpassfont.org/)。どちらも SIL Open Font License 1.1。ライセンス文は `app/src/main/assets/licenses/` とアプリの「設定 → ライセンス」にあります

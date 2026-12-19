@@ -52,3 +52,27 @@ data class RecordItemEntity(
     val recordId: Long,
     val itemId: Long,
 )
+
+@Entity(tableName = "trip_summary", indices = [Index("startedAtMs", unique = true)])
+data class TripSummaryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startedAtMs: Long,
+    val endedAtMs: Long,
+    val meters: Double,
+)
+
+@Entity(
+    tableName = "odometer_reading",
+    foreignKeys = [
+        ForeignKey(entity = FuelEntity::class, parentColumns = ["id"], childColumns = ["fuelId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = RecordEntity::class, parentColumns = ["id"], childColumns = ["recordId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("fuelId", unique = true), Index("recordId", unique = true)],
+)
+data class ReadingEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val atMs: Long,
+    val km: Int,
+    val fuelId: Long? = null,
+    val recordId: Long? = null,
+)

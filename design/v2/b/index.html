@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>上から見た車</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Zen+Kaku+Gothic+Antique:wght@400;500;700&display=swap">
+<style>
+:root{--floor:#E6ECE7;--floor-hi:#F6F9F6;--floor-lo:#D2DBD4;--panel:#FBFDFB;--glass:rgba(251,253,251,.84);--well:#EAF0EB;--ink:#17231E;--sub:#48584F;--line:#B9C6BE;--lead:#8A9A91;--paint:#1F5A46;--on:#FBFDFB;--due:#A85B00;--due-text:#8F4C00;--due-soft:#F6E6D0;--ok:#1F5A46;--shade:rgba(20,44,34,.3);--land:#E9EFEA;--road:#FFFFFF;--case:#CBD6CE;--minor:#DCE5DE;--water:#C3D8D8;--park:#D3E3D3;color-scheme:light}
+[data-theme=dark]{--floor:#10201B;--floor-hi:#25413A;--floor-lo:#0B1713;--panel:#1B302A;--glass:rgba(27,48,42,.86);--well:#132520;--ink:#E9F2ED;--sub:#AFC3BA;--line:#3A554C;--lead:#78928A;--paint:#7FD1AE;--on:#0E2019;--due:#FFB95C;--due-text:#FFB95C;--due-soft:#3D3420;--ok:#7FD1AE;--shade:rgba(0,0,0,.5);--land:#172A24;--road:#3C5A50;--case:#122019;--minor:#20372F;--water:#173A40;--park:#1D3A2C;color-scheme:dark}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--floor)}
+body,button,input{font-family:"Zen Kaku Gothic Antique",system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);font-size:16px;line-height:1.4}
+button{border:0;background:none;padding:0;cursor:pointer;text-align:inherit;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--paint);outline-offset:3px}
+.num{font-family:Michroma,"Zen Kaku Gothic Antique",system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.15}
+#app{position:relative;width:min(100vw,440px);height:min(100vh,940px);margin:auto;overflow:hidden;background:var(--floor);user-select:none}
+.floor{position:absolute;inset:0;background:radial-gradient(ellipse 78% 44% at 50% 42%,var(--floor-hi),transparent 100%),linear-gradient(var(--floor),var(--floor) 60%,var(--floor-lo))}
+#table,#car,#leads,#lens{position:absolute;left:0;top:0}
+#car{width:540px;height:1120px;transform-origin:0 0;pointer-events:none;overflow:visible}
+#table,#leads,#lens{width:100%;height:100%;pointer-events:none;overflow:visible}
+.moving #car{will-change:transform}
+#grab{position:absolute;touch-action:none;cursor:grab;border-radius:80px}
+#grab:active{cursor:grabbing}
+.head{position:absolute;left:0;right:0;top:44px;text-align:center;pointer-events:none}
+.head p{font-size:14px;color:var(--sub);font-weight:500}
+.head .odo{font-size:33px;margin-top:3px}
+.unit{font-family:"Zen Kaku Gothic Antique",sans-serif;font-weight:500;letter-spacing:0;font-size:15px;margin-left:5px}
+.tag{display:inline-block;border:1px solid var(--lead);border-radius:5px;padding:0 5px;margin-left:7px;font-size:12px;line-height:17px;vertical-align:1px}
+.head .eco{margin-top:5px}
+.eco .num{font-size:15px;color:var(--ink);margin:0 3px 0 6px}
+.call{position:absolute;height:56px;width:100px;display:block;transition:transform .14s cubic-bezier(.2,0,0,1)}
+.call>span{position:absolute;left:0;right:0;display:block}
+.call.r{text-align:right}
+.call .n{bottom:30px;font-size:12.5px;line-height:15px;color:var(--sub);font-weight:500}
+.call .v{top:29px;font-size:13px;line-height:20px;color:var(--sub);font-weight:500;white-space:nowrap}
+.call .v .num{font-size:12px;margin:0 2px}
+.call.strong .n{color:var(--ink);font-weight:700;font-size:13.5px}
+.call.strong .v{color:var(--ink);font-weight:700;top:32px}
+.call.strong .v .num{font-size:17px}
+.call.due .v{color:var(--due-text)}
+.call:active{transform:scale(.96)}
+.next{position:absolute;left:50%;height:48px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;padding:0 14px;font-size:15px;font-weight:500}
+.next b{font-weight:700}
+.next .num{font-size:17px;margin:0 3px}
+.next .d{color:var(--due-text);font-weight:700}
+.acts{position:absolute;left:16px;right:16px;display:flex;gap:10px}
+.acts button,.cta{height:60px;border-radius:18px;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:9px;transition:transform .14s cubic-bezier(.2,0,0,1)}
+.acts button:active,.cta:active{transform:scale(.97)}
+.pri{background:var(--paint);color:var(--on);box-shadow:0 1px 0 rgba(255,255,255,.28) inset,0 8px 18px -8px var(--shade)}
+.acts .pri{flex:1}
+.acts .sec{width:92px;flex-direction:column;gap:2px;font-size:13px;background:var(--panel);box-shadow:0 6px 16px -10px var(--shade)}
+.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.round{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--panel);box-shadow:0 4px 12px -6px var(--shade)}
+#detail{position:absolute;inset:0;visibility:hidden}
+#detail .round{position:absolute;left:16px;top:44px}
+.info{position:absolute;left:16px;right:16px;text-align:center}
+.info h2{font-size:20px;font-weight:700}
+.info .big{font-size:42px;margin-top:8px;display:flex;justify-content:center;align-items:baseline;gap:8px}
+.info .big small{font-family:"Zen Kaku Gothic Antique",sans-serif;font-size:18px;font-weight:700;letter-spacing:0}
+.info .st{margin-top:10px;font-size:15px;font-weight:500;color:var(--sub);display:flex;gap:7px;align-items:center;justify-content:center}
+.info.due .st,.info.due .big{color:var(--due-text)}
+#record{position:absolute;left:16px;width:calc(100% - 32px)}
+#sheet{position:absolute;left:0;right:0;top:0;background:var(--glass);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);border-radius:28px 28px 0 0;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 -14px 36px -18px var(--shade);will-change:transform;display:flex;flex-direction:column}
+[data-theme=dark] #sheet{box-shadow:0 1px 0 rgba(255,255,255,.1) inset,0 -14px 36px -18px var(--shade)}
+.grip{height:98px;flex:none;touch-action:none;cursor:grab;position:relative;padding:26px 20px 0}
+.grip:before{content:"";position:absolute;left:50%;top:10px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:var(--lead)}
+.grip h2{font-size:14px;font-weight:500;color:var(--sub)}
+.grip .sum{font-size:24px;margin-top:2px;display:flex;align-items:baseline}
+.grip em{font-style:normal;font-family:"Zen Kaku Gothic Antique",sans-serif;font-size:14px;font-weight:500;color:var(--sub);margin-left:14px;letter-spacing:0}
+.grip .round{position:absolute;right:16px;top:32px;background:var(--well);box-shadow:none}
+.tabs{display:flex;margin:0 16px;flex:none;background:var(--well);border-radius:16px;position:relative}
+.tabs button{flex:1;height:48px;text-align:center;font-weight:500;color:var(--sub);position:relative}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:700}
+.tabs i{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/3);background:var(--panel);border-radius:12px;box-shadow:0 2px 6px -2px var(--shade);transition:transform .24s cubic-bezier(.2,0,0,1)}
+[data-theme=dark] .tabs i{background:#2C4A41}
+.body{flex:1;min-height:0;overflow:auto;padding:10px 16px 16px;overscroll-behavior:contain}
+.map{height:236px;border-radius:20px;overflow:hidden;position:relative;background:var(--land)}
+.map svg{width:100%;height:100%;display:block}
+.map p{position:absolute;left:10px;top:10px;background:var(--panel);border-radius:10px;padding:5px 10px;font-size:13px;font-weight:500}
+.map p.low{left:auto;top:auto;right:10px;bottom:10px}
+.day{font-size:14px;font-weight:700;margin:12px 4px 2px}
+.row{display:flex;width:100%;align-items:center;min-height:56px;padding:4px 14px;position:relative;border-radius:16px;gap:12px}
+.row[aria-pressed=true]{background:var(--well)}
+.row[aria-pressed=true]:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:2px;background:var(--paint)}
+.row .m{flex:1;min-width:0}
+.row b{display:block;font-weight:700;font-size:16px}
+.row .m span{font-size:14px;color:var(--sub)}
+.row .e{white-space:nowrap;font-size:14px;font-weight:500}
+.row .num{font-size:17px;margin:0 3px}
+.row.due .e{color:var(--due-text)}
+.row[data-p] .e{min-width:96px;text-align:right}
+.row .m .bar{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:3px}
+.due .bar i{background:var(--due)}
+.note{font-size:14px;color:var(--sub);padding:4px 12px 16px}
+#fuel{position:absolute;inset:0;background:var(--floor);visibility:hidden;overflow:hidden auto}
+#fuel .in{position:relative;min-height:100%;display:flex;flex-direction:column;padding:44px 16px 20px}
+.top{display:flex;align-items:center;gap:12px;height:48px;position:relative;z-index:2}
+.top h1{font-size:20px;font-weight:700}
+.desk{position:relative;height:312px;margin:4px -16px 0;overflow:hidden}
+.desk>svg{position:absolute;left:50%;top:2px;margin-left:-162px;width:324px;height:297px;overflow:visible}
+.form{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--floor)}
+.f{background:var(--panel);border-radius:16px;padding:8px 14px 6px;min-width:0;display:block;position:relative}
+.f>span{font-size:13px;color:var(--sub);font-weight:500;display:block}
+.f div{display:flex;align-items:baseline;gap:4px}
+.f input{width:100%;min-width:0;height:48px;margin:-9px 0;border:0;background:none;outline:0;padding:0;font-size:18px;user-select:text}
+.f input.jp{font-family:"Zen Kaku Gothic Antique",sans-serif;font-weight:700;font-size:17px;letter-spacing:0}
+.f:focus-within{outline:3px solid var(--paint)}
+.f em{font-style:normal;font-size:14px;font-weight:500}
+.f.wide{grid-column:1/-1;padding:9px 13px 13px}
+.f.q{box-shadow:0 0 0 2px var(--due) inset;background:var(--due-soft)}
+.f.q>span{color:var(--ink)}
+.f.wide input{font-size:22px;width:128px}
+.okb{margin-left:auto}
+.warn{display:flex;gap:8px;align-items:flex-start;font-size:14px;font-weight:500;line-height:1.45;margin-top:6px}
+.warn .ico{color:var(--due);width:20px;height:20px}
+.okb{height:48px;padding:0 16px;border-radius:14px;background:var(--panel);font-weight:700;font-size:15px;white-space:nowrap;box-shadow:0 0 0 1.5px var(--due) inset;align-self:center}
+.tog{display:flex;align-items:center;justify-content:space-between;width:100%}
+.tog b{font-weight:700}
+.sw{width:46px;height:28px;border-radius:14px;background:var(--lead);position:relative;transition:background .16s}
+.sw:after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;left:3px;top:3px;background:var(--panel);transition:transform .16s cubic-bezier(.2,0,0,1)}
+[aria-checked=true] .sw{background:var(--paint)}
+[aria-checked=true] .sw:after{transform:translateX(18px)}
+.res{display:flex;align-items:baseline;justify-content:space-between;padding:12px 4px 10px;margin-top:auto}
+.res span{font-size:14px;font-weight:500;color:var(--sub)}
+.res .num{font-size:26px}
+#save{width:100%;flex:none}
+.fly{position:absolute;left:0;top:0;z-index:5;pointer-events:none;background:var(--paint);color:var(--on);border-radius:10px;padding:6px 10px;font-size:14px;white-space:nowrap}
+#snack{position:absolute;left:16px;right:16px;background:var(--ink);color:var(--floor);border-radius:16px;display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 18px;min-height:60px;font-weight:500;visibility:hidden;z-index:9}
+#snack button{color:inherit;font-weight:700;height:48px;padding:0 14px;text-decoration:underline;text-underline-offset:4px}
+@supports not (backdrop-filter:blur(1px)){#sheet{background:var(--panel)}}
+@media (prefers-reduced-transparency:reduce){#sheet{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none}}
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="floor"></div>
+  <svg id="table" aria-hidden="true"></svg>
+  <svg id="car" viewBox="-135 -280 270 560" aria-hidden="true"></svg>
+  <svg id="leads" aria-hidden="true"></svg>
+  <div id="grab" role="img" aria-label="真上から見た車。左右になぞると回ります"></div>
+  <header class="head"><p>総走行距離<span class="tag">推定</span></p><div class="odo num"><span id="odo"></span><span class="unit">km</span></div><p class="eco">燃費<span class="num" id="eco"></span>km/L</p></header>
+  <div id="calls"></div>
+  <button class="next" id="next"></button>
+  <div class="acts" id="acts">
+    <button class="pri" id="toFuel"><svg class="ico" viewBox="0 0 24 24"><path d="M4 8h3.200L9 5.500h6L16.800 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.200" r="3.400"/></svg>給油を撮る</button>
+    <button class="sec" id="toMaint"><svg class="ico" viewBox="0 0 24 24"><path d="M20.500 7.200 17.600 10l-2.900-.7-.7-2.900 2.800-2.900a5 5 0 0 0-6.300 6.500l-6.700 6.700a2.200 2.200 0 0 0 3.100 3.100l6.700-6.700a5 5 0 0 0 6.900-5.900Z"/></svg>整備を見る</button>
+    <button class="sec" id="toPark"><svg class="ico" viewBox="0 0 24 24"><path d="M12 21.500s7-6.200 7-11.700a7 7 0 0 0-14 0c0 5.500 7 11.700 7 11.700Z"/><path d="M10.400 13.500V6.800h2a2 2 0 0 1 0 4h-2"/></svg>駐車位置</button>
+  </div>
+  <section id="detail" aria-live="polite">
+    <svg id="lens" aria-hidden="true"></svg>
+    <button class="round" id="back" aria-label="車全体に戻る"><svg class="ico" viewBox="0 0 24 24"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></button>
+    <div class="info" id="info"></div>
+    <button class="cta pri" id="record"></button>
+  </section>
+  <section id="sheet" aria-label="記録">
+    <div class="grip" id="grip"><h2>今日の走行</h2><div class="sum num" id="sum"></div><button class="round" id="toggle"><svg class="ico" viewBox="0 0 24 24"><path id="chev" d="M6 14.800 12 8.800l6 6"/></svg></button></div>
+    <div class="tabs" role="tablist"><i id="pill"></i><button role="tab">走行</button><button role="tab">給油</button><button role="tab">整備</button></div>
+    <div class="body" id="body"></div>
+  </section>
+  <section id="fuel" aria-label="給油の確認"></section>
+  <div id="snack" role="status"></div>
+</main>
+<script src="../data.js"></script>
+<script src="../map.js"></script>
+<script>
+const D = window.DATA, q = new URLSearchParams(location.search), $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const theme = q.get("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+document.documentElement.dataset.theme = theme;
+const dark = theme === "dark";
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fmt = n => Number(n).toLocaleString("ja-JP");
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const app = $("#app");
+
+const half = (y0, segs) => {
+  let d = `M0 ${y0}`, p = [0, y0];
+  const back = [];
+  for (const s of segs) {
+    d += `C${s.join(" ")}`;
+    back.unshift([-s[2], s[3], -s[0], s[1], -p[0], p[1]]);
+    p = [s[4], s[5]];
+  }
+  return d + back.map(s => `C${s.join(" ")}`).join("") + "Z";
+};
+const S = {
+  body: half(-235, [[30, -235, 56, -232, 72, -223], [87, -214, 94.5, -198, 97, -174], [99.5, -150, 99, -126, 97.2, -104], [95.5, -66, 95, -20, 95.5, 30], [96, 66, 98.8, 98, 99.4, 130], [100, 166, 97.5, 190, 91, 208], [83, 227, 56, 235, 0, 235]]),
+  hood: half(-217, [[26, -217, 44, -215, 57, -207.5], [70, -196, 77, -170, 80.5, -142], [82.5, -124, 83, -110, 82, -95], [62, -108, 32, -115, 0, -115]]),
+  cowl: half(-115, [[32, -115, 62, -108, 82, -95], [81, -91, 80, -88, 79, -85], [60, -98, 30, -105, 0, -105]]),
+  shield: half(-107, [[30, -107, 60, -100, 78.5, -87], [73, -68, 67, -50, 62, -33], [42, -39, 20, -41, 0, -41]]),
+  roof: half(-41, [[20, -41, 42, -39, 62, -33], [67.5, -14, 69, 12, 69, 48], [69, 92, 66, 126, 61, 153], [42, 160, 20, 162, 0, 162]]),
+  pano: half(-30, [[18, -30, 36, -28.5, 52, -24.5], [55, -10, 56, 10, 56, 34], [56, 56, 55, 74, 53, 92], [36, 95, 18, 96, 0, 96]]),
+  rear: half(164, [[20, 164, 42, 162, 59, 156], [63, 168, 66, 180, 67, 191], [45, 198, 22, 200, 0, 200]]),
+  side: "M80.5 -82C75.5 -64 70 -46 66.5 -31C71.5 -10 73 18 73 48C73 92 70 124 64.5 152C68 157 73 154 75.5 147C82 112 85.5 70 85.500 24C85.5 -18 84.8 -54 82.8 -80Z",
+  lamp: "M55 -211C70 -210 84 -201 90.5 -184C93.2 -175 94.6 -160 94.2 -146C90 -154 85 -172 77 -184C71 -193 64 -200 55 -204.5Z",
+  tail: "M0 213.5C32 213.5 60 211 76 203C83 199 88 191 91 178C94.5 182 94.5 194 91 205C83 219 50 222 0 222Z"
+};
+const P = dark ? { e: "#081a14", d: "#10372b", b: "#1f5f4a", m: "#2c7b60", h: "#58b592", w: "#b9f0d8", gl: "#0b1614", gm: "#1d332e", gh: "#5d827a" }
+               : { e: "#0a261c", d: "#133f31", b: "#1f5a46", m: "#2b755b", h: "#5fa98b", w: "#e2f7ed", gl: "#111d1b", gm: "#273b38", gh: "#8fb0aa" };
+const both = s => s + `<g transform="scale(-1 1)">${s}</g>`;
+const stop = (o, c, a = 1) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`;
+const lin = (id, x1, y1, x2, y2, stops) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops}</linearGradient>`;
+const tread = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-12" y="-33" width="24" height="66" rx="6" fill="#16231f"/><path d="M-5 -32V32M5 -32V32M-12 -24l5 4M-12 -14l5 4M-12 -4l5 4M-12 6l5 4M-12 16l5 4M12 -24l-5 4M12 -14l-5 4M12 -4l-5 4M12 6l-5 4M12 16l-5 4"/></g>`;
+const seat = (x, y, w) => `<g transform="translate(${x} ${y})"><rect x="${-w}" y="-20" width="${2 * w}" height="38" rx="9" fill="#33433f"/><rect x="${-w + 4}" y="-17" width="${2 * w - 8}" height="26" rx="6" fill="#475955"/><rect x="${-w - 1}" y="10" width="${2 * w + 2}" height="14" rx="7" fill="#263431"/><rect x="${-w + 7}" y="20" width="${2 * w - 14}" height="10" rx="5" fill="#3a4b47"/></g>`;
+const blur = (id, d) => `<filter id="${id}" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="${d}"/></filter>`;
+
+$("#car").innerHTML = `
+<defs>
+${lin("px", -99, 0, 99, 0, stop(0, P.e) + stop(.018, P.d) + stop(.05, P.b) + stop(.085, P.m) + stop(.14, P.b) + stop(.86, P.b) + stop(.915, P.m) + stop(.95, P.b) + stop(.982, P.d) + stop(1, P.e))}
+${lin("py", 0, -236, 0, 236, stop(0, "#000", .5) + stop(.012, "#000", .2) + stop(.045, "#000", 0) + stop(.9, "#000", 0) + stop(.955, "#000", .24) + stop(1, "#000", .66))}
+${lin("ph", 0, -224, 0, -95, stop(0, P.d) + stop(.1, P.m) + stop(.26, P.h, .92) + stop(.5, P.m) + stop(1, P.d))}
+${lin("phx", -83, 0, 83, 0, stop(0, P.d, .9) + stop(.16, P.b, .1) + stop(.84, P.b, .1) + stop(1, P.d, .9))}
+${lin("pr", -69, 0, 69, 0, stop(0, P.d) + stop(.07, P.m) + stop(.2, P.b) + stop(.8, P.b) + stop(.93, P.m) + stop(1, P.d))}
+${lin("pm", 0, -85, 0, -67, stop(0, P.h) + stop(.4, P.m) + stop(1, P.d))}
+${lin("cre", 0, -217, 0, -104, stop(0, P.w, 0) + stop(.25, P.w, .75) + stop(.7, P.w, .4) + stop(1, P.w, 0))}
+${lin("crd", 0, -217, 0, -104, stop(0, "#04140e", 0) + stop(.3, "#04140e", .75) + stop(1, "#04140e", .15))}
+${lin("rl", -69, 0, 20, 0, stop(0, "#fff", .1) + stop(.35, "#fff", .46) + stop(1, "#fff", 0))}
+${lin("rr", 69, 0, -20, 0, stop(0, "#fff", .1) + stop(.35, "#fff", .46) + stop(1, "#fff", 0))}
+${lin("by", 0, -217, 0, -100, stop(0, "#1b2924") + stop(.5, "#0f1916") + stop(1, "#0a110f"))}
+${lin("ec", -47, -191, 23, -131, stop(0, "#6d857b") + stop(.3, "#41564e") + stop(1, "#24352f"))}
+${lin("rb", 0, -181, 0, -161, stop(0, "#5f786e") + stop(.5, "#384c44") + stop(1, "#293a33"))}
+${lin("gw", 0, -107, 0, -33, stop(0, P.gl) + stop(.35, P.gm) + stop(1, P.gl))}
+${lin("gr", 0, 156, 0, 200, stop(0, P.gl) + stop(.6, P.gm) + stop(1, P.gh, .9))}
+${lin("gs", 64, 0, 86, 0, stop(0, P.gl) + stop(.45, P.gm) + stop(1, P.gl))}
+${lin("sk", -80, -110, 60, 20, stop(0, "#fff", .62) + stop(.34, "#fff", .2) + stop(.35, "#fff", .04) + stop(.5, "#fff", .02) + stop(.51, "#fff", .22) + stop(.62, "#fff", .1) + stop(.63, "#fff", 0))}
+${lin("sp", -60, -40, 60, 100, stop(0, "#fff", .42) + stop(.3, "#fff", .16) + stop(.31, "#fff", .03) + stop(.46, "#fff", .02) + stop(.47, "#fff", .15) + stop(.6, "#fff", .06) + stop(.61, "#fff", 0))}
+${lin("lm", 55, -211, 96, -150, stop(0, "#dfeee9", .75) + stop(.4, "#7d9690", .35) + stop(.7, "#33423f", .3) + stop(1, "#a9c1ba", .5))}
+${lin("tl", 0, 200, 0, 222, stop(0, "#ff6a5c") + stop(.4, "#c81e1a") + stop(1, "#5c0b0b"))}
+<radialGradient id="box">${stop(0, "#fff", .95) + stop(.5, "#fff", .4) + stop(1, "#fff", 0)}</radialGradient>
+<radialGradient id="glo">${stop(0, "#FFB95C", .95) + stop(.45, "#FF9A2E", .42) + stop(1, "#FF9A2E", 0)}</radialGradient>
+${blur("b1", 1.1) + blur("b3", 3.2) + blur("b5", 4.5) + blur("b9", 9)}
+${["body", "hood", "roof", "shield", "pano", "rear"].map(k => `<clipPath id="c-${k}"><path d="${S[k]}"/></clipPath>`).join("")}
+</defs>
+<g id="shadow"><path d="${S.body}" fill="${dark ? "#000" : "#17332a"}" opacity="${dark ? .75 : .42}" filter="url(#b9)"/></g>
+<path d="${S.body}" fill="${dark ? "#000" : "#0c1f18"}" opacity=".62" filter="url(#b5)" transform="scale(1.015 1.006)"/>
+<g id="tyres" fill="#1a211f">${both(`<rect x="80" y="-190" width="21.5" height="62" rx="6"/><rect x="80" y="112" width="22" height="64" rx="6"/><path d="M101 -184v50M101.500 118v52" stroke="#4c5854" stroke-width=".8" fill="none"/>`)}</g>
+<g id="mirrors">${both(`<path d="M84 -72C90 -76 96 -78 101 -78L101 -70C96 -68 90 -66 85 -65Z" fill="#0d1513"/><path d="M96.5 -77C100 -82 110 -85.500 115 -83C118.500 -81 119.200 -75 118 -69.500L97.500 -67.500C96 -70 95.800 -74 96.500 -77Z" fill="url(#pm)"/><path d="M98.500 -78C103 -81.500 110 -83.500 114.500 -81.500" stroke="${P.w}" stroke-width="1.2" opacity=".75" fill="none" stroke-linecap="round"/><path d="M97.300 -67.700L118 -69.700" stroke="#0a1210" stroke-width="2" fill="none"/>`)}</g>
+<path d="${S.body}" fill="url(#px)"/><path d="${S.body}" fill="url(#py)"/>
+<g clip-path="url(#c-body)">
+  <g fill="none" stroke-linecap="round">
+    <g class="lf"><path d="M-82 -205C-50 -226 50 -226 82 -205" stroke="${P.w}" stroke-width="5" opacity=".5" filter="url(#b3)"/></g>
+    <g class="lb"><path d="M-84 196C-50 212 50 212 84 196" stroke="${P.w}" stroke-width="7" opacity=".6" filter="url(#b3)"/></g>
+    ${["ll", "lr"].map((k, i) => `<g class="${k}"><g transform="scale(${i ? 1 : -1} 1)"><path d="M88 -196C92 -150 91 -110 90.5 -60S90 60 92 120 91 180 85 204" stroke="${P.w}" stroke-width="5" opacity=".85" filter="url(#b3)"/><path d="M90.5 -190C94 -150 92.5 -110 91.5 -60S91 60 93.5 120 93 180 87 202" stroke="#fff" stroke-width="1" opacity=".75"/></g></g>`).join("")}
+    ${["sl", "sr"].map((k, i) => `<g class="${k}"><path transform="scale(${i ? 1 : -1} 1)" d="M97 -190C100 -120 96 -60 96 30S101 150 90 212" stroke="#03130d" stroke-width="10" opacity=".6" filter="url(#b3)"/></g>`).join("")}
+  </g>
+  ${both(`<g fill="none" stroke="#04120d" stroke-linecap="round"><path d="M83.5 -84C88 -86 92 -87 97.5 -87" stroke-width="1.1" opacity=".85"/><path d="M85.5 31C89 31.5 92 31.5 96 31" stroke-width="1.1" opacity=".85"/><path d="M81 112C85 116 90 112 93 104C95 99 97 96 99 95" stroke-width="1.1" opacity=".8"/><path d="M83 -82.8C88 -84.8 92 -85.8 97.5 -85.8M85.5 32.4C89 32.9 92 32.9 96 32.4" stroke="${P.w}" stroke-width=".5" opacity=".6"/><path d="M98.8 -196C92 -188 91.5 -132 98.4 -122M100 106C93 114 92.5 174 99 184" stroke-width="1.6" opacity=".55"/></g><path d="M91.2 11h3.2v14h-3.2zM91 86h3.2v13h-3.2z" fill="${P.d}"/><path d="M91.4 11v14M91.2 86v13" stroke="${P.w}" stroke-width=".7" opacity=".7"/>`)}
+  <path d="M-50 -231.5C-30 -233.6 30 -233.6 50 -231.5C44 -229.6 24 -230 0 -230S-44 -229.6 -50 -231.5Z" fill="#060d0b" opacity=".85"/><path d="M-70 -219C-46 -226.500 46 -226.500 70 -219" fill="none" stroke="#04120d" stroke-width="2.4" opacity=".4" filter="url(#b1)"/><path d="M-66 -222.500C-44 -228.500 44 -228.500 66 -222.500" fill="none" stroke="${P.w}" stroke-width="1.6" opacity=".5" filter="url(#b1)"/>
+  ${both(`<ellipse cx="91" cy="-160" rx="8" ry="36" fill="url(#box)" opacity=".3"/><ellipse cx="92" cy="146" rx="8" ry="40" fill="url(#box)" opacity=".26"/><ellipse cx="78" cy="196" rx="16" ry="24" fill="url(#box)" opacity=".2"/>`)}
+</g>
+<path d="${S.hood}" fill="#04120d" transform="scale(1.012 1.004)"/>
+<g id="bonnet"><path d="${S.hood}" fill="url(#ph)"/><path d="${S.hood}" fill="url(#phx)"/>
+<g clip-path="url(#c-hood)" fill="none" stroke-linecap="round">
+  <g class="ll"><ellipse cx="-45" cy="-172" rx="24" ry="50" fill="url(#box)" opacity=".42" transform="rotate(9 -45 -172)"/></g>
+  <g class="lr"><ellipse cx="45" cy="-172" rx="24" ry="50" fill="url(#box)" opacity=".42" transform="rotate(-9 45 -172)"/></g>
+  ${both(`<path d="M39 -216C50 -188 54.500 -150 57 -104" stroke="url(#crd)" stroke-width="7" filter="url(#b1)"/><path d="M43 -216C54 -188 58.500 -150 61 -104" stroke="url(#cre)" stroke-width="2.6" opacity=".55" filter="url(#b1)"/><path d="M43 -216C54 -188 58.500 -150 61 -104" stroke="url(#cre)" stroke-width=".8"/><path d="M12 -216C16 -180 22 -146 27 -112" stroke="${P.w}" stroke-width="4" opacity=".13" filter="url(#b1)"/>`)}
+  <path d="M-56 -206.500C-40 -216 40 -216 56 -206.500" stroke="${P.w}" stroke-width="1" opacity=".6"/>
+</g></g>
+<g id="bay" opacity="0"><path d="${S.hood}" fill="url(#by)"/><g clip-path="url(#c-hood)" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M-84 -208H84" stroke="#2f433c" stroke-width="11"/><path d="M-60 -206H60" stroke="#4d655d" stroke-width="1.4"/><path d="M-84 -113C-50 -121 50 -121 84 -113" stroke="#23342e" stroke-width="9" fill="none"/>
+  <path d="M-76 -200V-112M78 -200V-112" stroke="#273a33" stroke-width="13"/><path d="M-69.500 -190V-112M71.500 -190V-112" stroke="#425850" stroke-width=".8"/>
+  ${[-64, 64].map(x => `<circle cx="${x}" cy="-129" r="14" fill="#2d413a" stroke="#4b625a"/><circle cx="${x}" cy="-129" r="7.500" fill="#14201c" stroke="#5f7a70"/><circle cx="${x}" cy="-129" r="2.600" fill="#71897f"/>`).join("")}
+  <path d="M-46 -172C-60 -172 -64 -180 -64 -194" stroke="#0c1512" stroke-width="15" fill="none"/><path d="M-46 -172C-60 -172 -64 -180 -64 -194" stroke="#33473f" stroke-width="11" fill="none"/><path d="M-46 -172C-60 -172 -64 -180 -64 -194" stroke="#5a736a" stroke-width="11" stroke-dasharray="1 3.500" stroke-linecap="butt" fill="none"/>
+  <path d="M22 -186C30 -192 36 -194 46 -198M22 -146C32 -138 34 -132 46 -129M-36 -134C-38 -126 -42 -122 -50 -122" stroke="#080f0d" stroke-width="6" fill="none"/><path d="M22 -187C30 -193 36 -195 46 -199M22 -147C32 -139 34 -133 46 -130M-36 -135C-38 -127 -42 -123 -50 -123" stroke="#3c5249" stroke-width="1.500" fill="none"/>
+  <rect x="-47" y="-191" width="70" height="60" rx="8" fill="#060c0a" opacity=".8" transform="translate(2 3)"/><rect x="-47" y="-191" width="70" height="60" rx="8" fill="url(#ec)"/><rect x="-41" y="-185" width="58" height="48" rx="5" fill="#1d2b26" stroke="#62796f" stroke-width=".7"/>
+  ${[0, 1, 2, 3].map(i => `<rect x="${-37 + i * 13.200}" y="-181" width="10.500" height="20" rx="3" fill="url(#rb)"/>`).join("")}
+  <path d="M-37 -155.500H-22M-2 -155.500H13M-37 -150H-24M0 -150H13M-37 -144.500H-22M-2 -144.500H13" stroke="#41564d" stroke-width="1.600"/><circle cx="-12" cy="-149" r="9" fill="#0d1613" stroke="#5b7268"/><circle cx="-12" cy="-149" r="6.500" fill="#2b3d36"/>
+  <rect x="35" y="-184" width="36" height="40" rx="4" fill="#060c0a" opacity=".8" transform="translate(2 3)"/><rect x="35" y="-184" width="36" height="40" rx="4" fill="url(#ec)"/><rect x="38" y="-176" width="30" height="29" rx="2" fill="#1a2723"/><circle cx="43.500" cy="-179.500" r="2.800" fill="#c2382d"/><circle cx="62.500" cy="-179.500" r="2.800" fill="#0d1412" stroke="#758d83" stroke-width=".7"/><path d="M42 -170H64M42 -165H58" stroke="#4a6057" stroke-width="1.300"/>
+</g></g>
+${both(`<path d="${S.lamp}" fill="#0a1211"/><path d="${S.lamp}" fill="url(#lm)"/><circle cx="74.500" cy="-197" r="3.600" fill="#0b1513" stroke="#b9cfc8" stroke-width=".7"/><circle cx="73.800" cy="-197.800" r="1.500" fill="#eafff8"/><circle cx="83" cy="-185" r="3.300" fill="#0b1513" stroke="#b9cfc8" stroke-width=".7"/><circle cx="82.400" cy="-185.800" r="1.400" fill="#eafff8"/>${dark ? `<path d="M60 -208.800C73 -206.500 84 -198 89.500 -183C92 -175 93.200 -165 93.200 -154" fill="none" stroke="#dffcf1" stroke-width="7" opacity=".6" filter="url(#b3)"/>` : ""}<path d="M60 -208.800C73 -206.500 84 -198 89.500 -183C92 -175 93.200 -165 93.200 -154" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`)}
+${both(`<path d="${S.tail}" fill="#3a0a09"/><path d="M0 215.5C32 215.5 61 213 77.5 205C85 201 89.5 192 91.6 183" fill="none" stroke="url(#tl)" stroke-width="3.4"/><path d="M0 214.8C32 214.8 61 212 77 204.3" fill="none" stroke="#ffb3a8" stroke-width=".8" opacity=".9"/>`)}
+<path d="M-67 197C-45 205.5 45 205.5 67 197" fill="none" stroke="#04120d" opacity=".6"/>
+<path d="M-60 229C-40 231.5 40 231.5 60 229" fill="none" stroke="#050c0a" stroke-width="2.4" opacity=".75"/>
+<path d="${S.cowl}" fill="#0a1210"/><path d="M-60 -101.5C-40 -107 40 -107 60 -101.5" stroke="#2d3d39" fill="none" stroke-dasharray="1.5 1.8"/>
+${both(`<path d="M80 -90C75 -70 68.5 -50 64 -33C68 -14 71 16 71 48C71 92 68 124 63 154" fill="none" stroke="${P.b}" stroke-width="6"/><path d="M78.500 -88C73.500 -68 67.500 -49 63 -33" fill="none" stroke="${P.w}" stroke-width=".8" opacity=".45"/><path d="${S.side}" fill="#040a08"/><path d="${S.side}" fill="url(#gs)" transform="translate(1.2 .3) scale(.985)"/><path d="M71.5 27H86V35H71.5ZM70.5 106L83 100 82.5 106 70 113Z" fill="#050b09"/><path d="M83.8 -78C86 -50 86.7 -18 86.7 24C86.7 70 83.2 112 76.6 148" fill="none" stroke="#b8ccc5" opacity=".8"/>`)}
+<g fill="none" stroke-linecap="round">${["ll", "lr"].map((k, i) => `<g class="${k}"><path transform="scale(${i ? 1 : -1} 1)" d="M82.5 -70C84 -40 84 -8 84 22M84 40C83.6 64 82.5 82 81 98" stroke="#fff" stroke-width="2.6" opacity=".45" filter="url(#b1)"/></g>`).join("")}</g>
+<path d="${S.shield}" fill="#050b0a"/>
+<g clip-path="url(#c-shield)">
+  <path d="${S.shield}" fill="url(#gw)"/>
+  <path d="M-80 -86C-50 -99 50 -99 80 -86L76 -68C40 -78 -40 -78 -76 -68Z" fill="#2b3a37"/><path d="M-76 -68C-40 -78 40 -78 76 -68L74 -62C40 -72 -40 -72 -74 -62Z" fill="#121c1a"/>
+  <ellipse cx="33" cy="-60" rx="15" ry="6.5" fill="none" stroke="#54665f" stroke-width="2.6"/><rect x="-9" y="-76" width="18" height="7" rx="2" fill="#5fa98b" opacity=".55"/>
+  ${seat(-33, -34, 18)}${seat(33, -34, 18)}
+  <rect x="-13" y="-48" width="26" height="5" rx="2.5" fill="#0a100f"/>
+  <path d="${S.shield}" fill="${P.gl}" opacity=".22"/>
+  <g class="sky"><rect x="-200" y="-200" width="400" height="260" fill="url(#sk)"/></g>
+</g>
+<path d="M-77 -87C-59 -100 -30 -106.5 0 -106.5S59 -100 77 -87" fill="none" stroke="#cfe0da" stroke-width=".7" opacity=".5"/>
+<g id="stick"><rect x="43" y="-50" width="8" height="8" rx="1" fill="#8fd0ea" transform="rotate(8 47 -46)"/><path d="M45 -46.5l1.6 1.7 2.8 -3" stroke="#123a4a" stroke-width="1.1" fill="none" transform="rotate(8 47 -46)"/></g>
+<g id="wipers" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 -97C-30 -99 -8 -96 14 -88M8 -101C30 -101 52 -96 70 -84" stroke="#000" stroke-width="3.4" opacity=".4" transform="translate(1 2)"/><path d="M-52 -97C-30 -99 -8 -96 14 -88M8 -101C30 -101 52 -96 70 -84" stroke="#0a0f0e" stroke-width="2.6"/><path d="M-52 -98C-30 -100 -8 -97 14 -89M8 -102C30 -102 52 -97 70 -85" stroke="#8ba09a" stroke-width=".7"/></g>
+<path d="${S.roof}" fill="#04120d" opacity=".6" filter="url(#b1)"/>
+<path d="${S.roof}" fill="url(#pr)"/>
+<g clip-path="url(#c-roof)">
+  ${both(`<path d="M60 -30C64 -10 65 14 65 48C65 90 62 122 58 152" fill="none" stroke="#04120d" stroke-width="1.3" opacity=".6"/>`)}
+  <path d="M-60 150C-40 157 40 157 60 150L58 138C36 142 -36 142 -58 138Z" fill="${P.d}" opacity=".7"/><path d="M-58 138C-36 142 36 142 58 138" fill="none" stroke="${P.w}" stroke-width=".9" opacity=".7"/>
+  <rect x="-13" y="153.5" width="26" height="3" rx="1.5" fill="#b3261e"/>
+  <g class="ll"><rect x="-70" y="-42" width="140" height="180" fill="url(#rl)" opacity=".5"/></g><g class="lr"><rect x="-70" y="-42" width="140" height="180" fill="url(#rr)" opacity=".5"/></g>
+</g>
+<path d="${S.pano}" fill="#050b0a"/>
+<g clip-path="url(#c-pano)">
+  <path d="${S.pano}" fill="${P.gm}"/>
+  ${seat(-30, 0, 20)}${seat(30, 0, 20)}
+  <rect x="-5" y="-20" width="10" height="46" rx="4" fill="#2c3a37"/><rect x="-50" y="46" width="100" height="34" rx="9" fill="#33433f"/><path d="M-17 48V78M17 48V78" stroke="#222f2c" stroke-width="1.6"/><rect x="-51" y="74" width="102" height="14" rx="7" fill="#263431"/>
+  <path d="${S.pano}" fill="${P.gl}" opacity=".46"/>
+  <g class="sky2"><rect x="-240" y="-200" width="480" height="440" fill="url(#sp)"/></g>
+</g>
+<path d="${S.pano}" fill="none" stroke="#000" stroke-width="1.6" opacity=".7"/>
+<path d="M-3.2 133C-3 122 -1.2 113 0 110C1.2 113 3 122 3.2 133Z" fill="${P.d}"/><path d="M0 110V132" stroke="${P.w}" stroke-width=".8" opacity=".8"/>
+<path d="${S.rear}" fill="#050b0a"/><g clip-path="url(#c-rear)"><path d="${S.rear}" fill="url(#gr)"/><path d="M-60 170H60M-62 176H62M-64 182H64M-64 188H64" stroke="#000" stroke-width=".5" opacity=".5"/><g class="lb"><ellipse cx="0" cy="186" rx="60" ry="12" fill="url(#box)" opacity=".6"/></g><g class="sky3"><path d="M-80 150L-30 150 -50 205 -90 205ZM-20 150L-8 150 -28 205 -42 205Z" fill="#fff" opacity=".16"/></g></g>
+<g id="flap"><rect x="88" y="112" width="7.5" height="15" rx="2.2" fill="${P.b}" stroke="#04120d" stroke-width=".9"/></g>
+<g id="warm"></g>
+<g id="xray" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g data-part="engine"><rect x="-47" y="-191" width="70" height="60" rx="8" class="tint"/><circle cx="-12" cy="-149" r="9"/><path d="M-12 -155c3.200 3.900 4.600 5.900 4.600 8a4.600 4.600 0 0 1-9.200 0c0-2.100 1.400-4.100 4.600-8Z" class="fill" stroke="none"/></g>
+  <g data-part="battery"><rect x="35" y="-184" width="36" height="40" rx="4" class="tint"/><path d="M43 -154h7M46.500 -157.500v7M57 -154h7"/></g>
+  <g data-part="tire">${both(tread(88, -158) + tread(88, 144))}</g>
+  <g data-part="wiper"><path d="M-52 -97C-30 -99 -8 -96 14 -88M8 -101C30 -101 52 -96 70 -84" stroke-width="3"/><path d="M14 -88C8 -62 -16 -46 -44 -46M70 -84C62 -64 46 -50 22 -46" stroke-width="1" stroke-dasharray="3 4"/></g>
+  <g data-part="cabin"><rect x="-58" y="-84" width="46" height="28" rx="3" fill="#1f332c"/><path d="M-54 -60l4 -20 4 20 4 -20 4 20 4 -20 4 20 4 -20 4 20 4 -20 4 20"/><path d="M-50 -50v7M-35 -50v7M-20 -50v7"/></g>
+  <g data-part="body"><rect x="40" y="-53" width="14" height="14" rx="2.5" transform="rotate(8 47 -46)"/></g>
+  <g data-part="fuel"><rect x="86" y="110" width="11.5" height="19" rx="3"/><path d="M86 119.5C70 119.5 66 128 54 128"/><rect x="-44" y="104" width="98" height="46" rx="12" fill="#1f332c"/><path d="M-36 130c8 -4 14 4 22 0s14 -4 22 0 14 4 22 0 10 -3 16 0"/></g>
+</g>`;
+
+const V = { sheet: 0, zoom: 0, angle: 0, arc: 0, fuel: 0, labels: 1 };
+const T = { ...V }, vel = {}, held = new Set();
+const K = { sheet: [340, 33], zoom: [300, 29], angle: [190, 21], arc: [130, 19], fuel: [320, 35], labels: [420, 41] };
+let raf = 0, last = 0, part = null, W = 412, H = 915, trip = 0, tab = 0, parkOnly = false, range = D.car.rangeKm;
+const byPart = p => p === "fuel" ? { name: "航続距離", part: "fuel", leftKm: range, ratio: range / D.car.rangeFullKm, state: "ok" } : D.maintenance.find(m => m.part === p);
+const geo = {
+  engine: { at: [-8, -160], s: 1.95, side: "l", dot: [-15, -168], ly: -168 },
+  cabin: { at: [-22, -72], s: 2.1, side: "l", dot: [-38, -72], ly: -62 },
+  tire: { at: [-72, 140], s: 2.2, side: "l", dot: [-97, 144], ly: 144 },
+  battery: { at: [32, -162], s: 2.1, side: "r", dot: [52, -164], ly: -168 },
+  wiper: { at: [4, -80], s: 1.8, side: "r", dot: [62, -90], ly: -95 },
+  body: { at: [34, -50], s: 2.5, side: "r", dot: [56, -44], ly: -20 },
+  fuel: { at: [34, 124], s: 1.8, side: "r", dot: [92, 119.5], ly: 119.5 }
+};
+const verb = { engine: "オイル交換を記録する", tire: "空気圧の点検を記録する", battery: "バッテリー交換を記録する", wiper: "ワイパー交換を記録する", cabin: "フィルター交換を記録する", body: "車検を記録する", fuel: "給油を撮る" };
+const L = {};
+const measure = () => {
+  W = app.clientWidth; H = app.clientHeight;
+  L.peek = H - 112; L.open = 188; L.acts = L.peek - 76; L.next = L.acts - 54;
+  L.top = 150; L.s = Math.min(.89, (L.next - L.top - 4) / 474); L.cy = (L.top + L.next) / 2; L.cx = W / 2;
+  L.ly = Math.min(306, H * .34); L.r = Math.min(156, H * .17, W / 2 - 46);
+  $("#acts").style.top = $("#record").style.top = $("#snack").style.top = L.acts + "px";
+  $("#next").style.top = L.next + "px";
+  $("#sheet").style.height = H - L.open + "px";
+  $("#info").style.top = L.ly + L.r + 24 + "px";
+  const g = $("#grab").style;
+  g.left = L.cx - 92 + "px"; g.width = "184px"; g.top = L.cy - 225 * L.s + "px"; g.height = 450 * L.s + "px";
+};
+const left = m => m.leftKm !== undefined ? [fmt(m.leftKm), "km"] : [fmt(m.leftDays), "日"];
+const icons = { warn: '<path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.1"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>' };
+const icon = (k, c = "currentColor", s = 24) => `<svg class="ico" viewBox="0 0 24 24" style="width:${s}px;height:${s}px;color:${c}">${icons[k]}</svg>`;
+const drawCalls = () => {
+  let lines = "", html = "";
+  for (const p in geo) {
+    const g = geo[p], m = byPart(p), due = m.state === "soon", strong = due || p === "fuel", x = g.side === "l" ? -1 : 1, [n, u] = left(m);
+    const y = L.cy + g.ly * L.s, dx = L.cx + g.dot[0] * L.s, dy = L.cy + g.dot[1] * L.s, edge = L.cx + x * 97 * L.s, far = x < 0 ? 14 : W - 14;
+    html += `<button class="call ${g.side} ${strong ? "strong" : ""} ${due ? "due" : ""}" data-p="${p}" style="top:${y - 28}px;${x < 0 ? "left" : "right"}:14px"><span class="n">${m.name.replace("エアコン", "エアコン<br>")}</span><span class="v">${m.done ? "記録しました" : `あと<span class="num">${n}</span>${u}`}</span></button>`;
+    const c = due ? "var(--due)" : strong ? "var(--ink)" : "var(--lead)", on = due ? "#FFC271" : "#E9F7F0", w = strong ? 1.6 : 1;
+    const out = p === "tire" || p === "fuel", cut = out ? dx + x * 5 : edge, knee = dx + x * Math.abs(y - dy);
+    lines += `<path d="M${far} ${y}H${cut}" stroke="${c}" stroke-width="${w}" fill="none"/>${out ? "" : `<path d="M${cut} ${y}H${knee}L${dx} ${dy}" stroke="${on}" stroke-width="${w}" fill="none" opacity="${strong ? 1 : .75}"/>`}<circle cx="${dx}" cy="${dy}" r="${strong ? 5.5 : 3.2}" fill="${on}" stroke="${due ? "#5c3000" : "#0c2a20"}" stroke-width="${strong ? 2 : 1.2}"/>`;
+  }
+  $("#calls").innerHTML = html; $("#leads").innerHTML = lines;
+  $$(".call").forEach(b => b.onclick = () => focusPart(b.dataset.p));
+  const rim = `d="M101.200 -184V-134M101.700 118V170" fill="none" stroke-linecap="round"`;
+  $("#warm").innerHTML = (byPart("engine").state === "soon" ? `<ellipse cx="-15" cy="-166" rx="46" ry="42" fill="url(#glo)" opacity=".8" style="mix-blend-mode:screen"/>` : "") + (byPart("tire").state === "soon" ? both(`<path ${rim} stroke="#FF8A1E" stroke-width="10" opacity=".6" filter="url(#b3)"/><path ${rim} stroke="#FFB04D" stroke-width="2"/>`) : "");
+  const n = D.maintenance.filter(m => !m.done && m.leftDays !== undefined).sort((a, b) => a.leftDays - b.leftDays)[0], due = n.state === "soon";
+  $("#next").innerHTML = `${due ? icon("warn", "var(--due)", 20) : ""}<b>次は${n.name}</b><span class="${due ? "d" : ""}">あと<span class="num">${n.leftDays}</span>日</span>`;
+  $("#next").onclick = () => focusPart(n.part);
+};
+const drawTable = () => {
+  const r = 252 * L.s; let t = "";
+  for (let i = 0; i < 72; i++) { const a = i * 5 * Math.PI / 180, k = i % 6 ? 6 : 12, sx = Math.sin(a), sy = -Math.cos(a); t += `M${(sx * r).toFixed(1)} ${(sy * r).toFixed(1)}L${(sx * (r - k)).toFixed(1)} ${(sy * (r - k)).toFixed(1)}`; }
+  $("#table").innerHTML = `<g id="disc"><circle r="${r + 8}" fill="var(--floor-hi)" opacity=".45"/><circle r="${r + 8}" fill="none" stroke="var(--line)" opacity=".8"/><path d="${t}" stroke="var(--lead)" opacity=".55"/></g>`;
+};
+const A0 = -2.35, A1 = 2.35;
+const arcPath = (r, a0, a1) => { const p = a => `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`; return `M${p(a0)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)}`; };
+const drawLens = () => {
+  const r = L.r + 12; let ticks = "";
+  for (let i = 0; i <= 40; i++) { const a = A0 + (A1 - A0) * i / 40, k = i % 10 ? 5 : 10; ticks += `M${Math.sin(a) * (r + 9)} ${-Math.cos(a) * (r + 9)}L${Math.sin(a) * (r + 9 + k)} ${-Math.cos(a) * (r + 9 + k)}`; }
+  $("#lens").innerHTML = `<defs><radialGradient id="lg" gradientUnits="userSpaceOnUse" cx="${L.cx}" cy="${L.ly}" r="${L.r + 1}"><stop offset=".86" stop-color="#06100c" stop-opacity="0"/><stop offset=".993" stop-color="#06100c" stop-opacity=".34"/><stop offset=".994" stop-color="var(--floor)"/><stop offset="1" stop-color="var(--floor)"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#lg)"/><g id="ring"><path d="${ticks}" stroke="var(--lead)" stroke-width="1.2"/><path d="${arcPath(r, A0, A1)}" stroke="var(--line)" stroke-width="9" stroke-linecap="round" fill="none"/><path id="arc" stroke-width="9" stroke-linecap="round" fill="none"/></g>`;
+};
+const drawInfo = () => {
+  const m = byPart(part), due = m.state === "soon", [n, u] = left(m);
+  const sub = m.done ? "今日、記録しました" : part === "fuel" ? `満タンで ${fmt(D.car.rangeFullKm)} km` : due ? (u === "km" ? `時期が近いです。日数では約 ${m.leftDays} 日` : "時期が近いです") : "まだ余裕があります";
+  $("#info").className = "info" + (due ? " due" : "");
+  $("#info").innerHTML = `<h2>${m.name}</h2><div class="big num">${m.done ? `<small style="font-size:30px">記録済み</small>` : `<small>あと</small>${n}<small>${u}</small>`}</div><p class="st">${due ? icon("warn", "currentColor", 20) : icon("ok", "var(--ok)", 20)}${sub}</p>`;
+  $("#record").textContent = m.done ? "車全体に戻る" : verb[part];
+  const c = due ? "#FFC271" : "#9FF0CF";
+  $$("#xray>g").forEach(g => {
+    const on = g.dataset.part === part; g.style.display = on ? "" : "none";
+    if (!on) return;
+    g.setAttribute("stroke", c); g.setAttribute("stroke-width", part === "body" ? 1.4 : 1.8);
+    g.querySelectorAll(".fill").forEach(f => f.setAttribute("fill", c));
+    g.querySelectorAll(".tint").forEach(f => { f.setAttribute("fill", c); f.setAttribute("fill-opacity", .2); });
+    g.style.filter = `drop-shadow(0 0 3px ${due ? "#FF9A2E" : "#3FD39C"})`;
+  });
+  $("#arc").setAttribute("stroke", due ? "var(--due)" : "var(--ok)");
+};
+const groups = {};
+["ll", "lr", "lf", "lb", "sl", "sr", "sky", "sky2", "sky3"].forEach(k => groups[k] = $$("#car ." + k));
+const glow = (k, o) => groups[k].forEach(e => e.setAttribute("opacity", clamp(o).toFixed(3)));
+const slide = (k, x, y) => groups[k].forEach(e => e.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`));
+const show = (sel, o) => { const e = $(sel).style; e.opacity = o; e.visibility = o < .01 ? "hidden" : "visible"; };
+const render = () => {
+  const sh = clamp(V.sheet, -.1, 1.06), z = clamp(V.zoom, 0, 1.08), g = part ? geo[part] : null, t = clamp(sh);
+  let s = L.s * mix(1, .83, Math.abs(Math.sin(V.angle * Math.PI / 180))), x = L.cx, y = L.cy;
+  s = mix(s, .265, t); y = mix(y, 147, t);
+  const a = mix(V.angle, 90, t * t * (3 - 2 * t));
+  if (g) { const zs = g.s * L.r / 156; x = mix(x, L.cx - g.at[0] * zs, z); y = mix(y, L.ly - g.at[1] * zs, z); s = mix(s, zs, z); }
+  $("#car").style.transform = `translate(${x}px,${y}px) rotate(${a}deg) scale(${s / 2}) translate(-270px,-560px)`;
+  const r = a * Math.PI / 180, lx = -.58 * Math.cos(r) - .81 * Math.sin(r), ly = .58 * Math.sin(r) - .81 * Math.cos(r);
+  glow("ll", .12 + 1.5 * Math.max(0, -lx)); glow("lr", .12 + 1.5 * Math.max(0, lx)); glow("lf", .15 + Math.max(0, -ly)); glow("lb", .15 + 1.1 * Math.max(0, ly));
+  glow("sl", .1 + 1.5 * Math.max(0, lx)); glow("sr", .1 + 1.5 * Math.max(0, -lx));
+  slide("sky", (lx + .58) * 70, (ly + .81) * 30); slide("sky2", (lx + .58) * 80, (ly + .81) * 60); slide("sky3", (lx + .58) * 60, 0);
+  $("#shadow").setAttribute("transform", `translate(${-lx * 15} ${-ly * 17})`);
+  const disc = $("#disc"); disc.setAttribute("transform", `translate(${L.cx} ${L.cy}) rotate(${V.angle})`); disc.style.opacity = clamp(1 - t * 1.6) * (1 - clamp(z));
+  const lab = clamp(V.labels) * clamp(1.2 - Math.abs(V.angle) / 10) * clamp(1 - t * 3.5) * clamp(1 - z * 3), rest = clamp(1 - t * 2.6) * clamp(1 - z * 2.5);
+  show("#calls", lab); show("#leads", lab); show("#acts", rest); show("#next", rest);
+  $("#acts").style.transform = `translateY(${t * 40 + z * 14}px)`;
+  $(".head").style.opacity = clamp(1 - z * 2.5); $(".eco").style.opacity = clamp(1 - t * 3);
+  $("#grab").style.pointerEvents = t > .05 || z > .05 ? "none" : "auto";
+  $("#bay").setAttribute("opacity", part === "engine" || part === "battery" ? clamp(z) * .94 : 0);
+  $("#xray").setAttribute("opacity", part ? clamp(z * 1.4 - .3) : 0);
+  $("#warm").setAttribute("opacity", clamp(1 - z * 1.5));
+  show("#detail", z < .01 ? 0 : clamp(z * 1.6 - .4));
+  $("#ring").setAttribute("transform", `translate(${L.cx} ${L.ly}) rotate(${(1 - z) * -70}) scale(${mix(1.5, 1, z)})`);
+  if (part) $("#arc").setAttribute("d", arcPath(L.r + 12, A0, A0 + (A1 - A0) * clamp(V.arc, .004, 1)));
+  $("#info").style.transform = `translateY(${(1 - z) * 26}px)`;
+  $("#sheet").style.transform = `translateY(${mix(L.peek, L.open, sh)}px)`;
+  $("#chev").setAttribute("transform", `rotate(${180 * t} 12 12)`);
+  $("#body").style.visibility = $(".tabs").style.visibility = t < .02 ? "hidden" : "visible";
+  const f = $("#fuel").style; f.visibility = V.fuel < .01 ? "hidden" : "visible"; f.transform = `translateX(${(1 - clamp(V.fuel)) * 100}%)`;
+};
+const frame = now => {
+  const dt = Math.min(.034, (now - last) / 1000 || .016); last = now; let live = held.size > 0;
+  for (const k in T) {
+    if (held.has(k)) continue;
+    const [st, da] = K[k], h = dt / 4; let v = vel[k] || 0;
+    for (let i = 0; i < 4; i++) { v += (st * (T[k] - V[k]) - da * v) * h; V[k] += v * h; }
+    vel[k] = v;
+    const eps = k === "angle" ? .05 : .0008;
+    if (Math.abs(T[k] - V[k]) < eps && Math.abs(v) < eps * 10) { V[k] = T[k]; vel[k] = 0; } else live = true;
+  }
+  render();
+  if (live) raf = requestAnimationFrame(frame);
+  else { raf = 0; app.classList.remove("moving"); }
+};
+const go = (o = {}) => {
+  Object.assign(T, o);
+  if (calm) for (const k in o) if (!held.has(k)) V[k] = T[k];
+  if (!raf) { last = performance.now(); app.classList.add("moving"); raf = requestAnimationFrame(frame); }
+};
+const jump = o => { Object.assign(T, o); Object.assign(V, o); render(); };
+const unfocus = () => go({ zoom: 0 });
+const focusPart = p => {
+  if (part === p && T.zoom) return unfocus();
+  part = p; drawInfo(); V.arc = 0; vel.arc = 0;
+  go({ zoom: 1, sheet: 0, angle: 0, arc: byPart(p).ratio, labels: 1 });
+  aria(false);
+};
+const refresh = () => { drawCalls(); drawBody(); if (part) drawInfo(); };
+$("#back").onclick = unfocus;
+$("#lens").style.pointerEvents = "none";
+const snack = (text, undo) => {
+  const el = $("#snack");
+  el.innerHTML = `${text}<button>元に戻す</button>`;
+  el.style.visibility = "visible";
+  el.getAnimations().forEach(a => a.cancel());
+  el.animate([{ transform: "translateY(24px)" }, { transform: "none" }], { duration: calm ? 1 : 260, easing: "cubic-bezier(.05,.7,.1,1)" });
+  const hold = el.animate([{ opacity: 0 }, { opacity: 1, offset: .03 }, { opacity: 1, offset: .97 }, { opacity: 0 }], { duration: 6000 });
+  hold.onfinish = () => el.style.visibility = "hidden";
+  el.querySelector("button").onclick = () => { hold.cancel(); el.style.visibility = "hidden"; undo(); };
+};
+$("#record").onclick = () => {
+  const m = byPart(part);
+  if (part === "fuel") { unfocus(); return openFuel(); }
+  if (m.done) return unfocus();
+  const keep = { ...m };
+  Object.assign(m, { done: true, state: "ok", ratio: 1 });
+  refresh(); go({ arc: 1 });
+  snack(`${m.name}を記録しました`, () => { delete m.done; Object.assign(m, keep); refresh(); if (part === m.part) go({ arc: m.ratio }); });
+};
+
+const grab = $("#grab");
+let g0 = null;
+grab.onpointerdown = e => { grab.setPointerCapture(e.pointerId); g0 = { x: e.clientX, a: V.angle, moved: 0 }; };
+grab.onpointermove = e => {
+  if (!g0) return;
+  const dx = e.clientX - g0.x; g0.moved = Math.max(g0.moved, Math.abs(dx));
+  if (g0.moved < 5) return;
+  held.add("angle"); V.angle = g0.a + dx * .62; go({ labels: 0 });
+};
+grab.onpointerup = grab.onpointercancel = e => {
+  if (!g0) return;
+  const tap = g0.moved < 5; g0 = null; held.delete("angle");
+  if (tap && e.type === "pointerup") {
+    const b = app.getBoundingClientRect(), x = (e.clientX - b.left - L.cx) / L.s, y = (e.clientY - b.top - L.cy) / L.s;
+    const far = p => p === "tire" ? Math.min(...[-158, 144].map(v => Math.hypot(Math.abs(x) - 88, y - v))) : Math.hypot(x - geo[p].dot[0], y - geo[p].dot[1]);
+    const near = Object.keys(geo).sort((a, c) => far(a) - far(c))[0];
+    if (far(near) < 60) focusPart(near);
+    return;
+  }
+  V.angle -= Math.round(V.angle / 360) * 360; go({ angle: 0, labels: 1 });
+};
+const grip = $("#grip");
+let s0 = null;
+grip.onpointerdown = e => {
+  if (e.target.closest("button")) return;
+  grip.setPointerCapture(e.pointerId); s0 = { y: e.clientY, v: V.sheet, ly: e.clientY, lt: e.timeStamp, sp: 0, moved: 0 };
+  held.add("sheet"); go(T.zoom ? { zoom: 0 } : {});
+};
+grip.onpointermove = e => {
+  if (!s0) return;
+  const run = L.peek - L.open; let v = s0.v - (e.clientY - s0.y) / run;
+  if (v > 1) v = 1 + (v - 1) * .22; if (v < 0) v *= .22;
+  V.sheet = v; s0.moved = Math.max(s0.moved, Math.abs(e.clientY - s0.y));
+  const dt = e.timeStamp - s0.lt; if (dt > 0) s0.sp = mix(s0.sp, -(e.clientY - s0.ly) / run / dt * 1000, .6);
+  s0.ly = e.clientY; s0.lt = e.timeStamp;
+};
+grip.onpointerup = grip.onpointercancel = () => {
+  if (!s0) return;
+  held.delete("sheet"); vel.sheet = s0.sp;
+  const open = s0.moved < 6 ? !T.sheet : V.sheet + s0.sp * .18 > .5; s0 = null; setSheet(open);
+};
+const aria = on => { const b = $("#toggle"); b.setAttribute("aria-label", on ? "記録を閉じる" : "記録を開く"); b.setAttribute("aria-expanded", on); };
+const setSheet = on => { const was = T.sheet; go({ sheet: on ? 1 : 0, zoom: 0, angle: 0, labels: 1 }); aria(on); if (on && !was && !tab) drawRoute(); };
+$("#toggle").onclick = () => setSheet(!T.sheet);
+const col = { land: "var(--land)", park: "var(--park)", water: "var(--water)", minor: "var(--minor)", major: "var(--road)", casing: "var(--case)" };
+const north = "M162 548C170 620 250 690 360 700C300 560 340 420 320 320C315 295 307 271 297 247";
+const pace = D.maintenance.find(m => m.leftKm && m.leftDays), perDay = pace.leftKm / pace.leftDays;
+const days = m => m.done ? 9999 : m.leftDays ?? m.leftKm / perDay;
+const drawBody = () => {
+  $$(".tabs button").forEach((b, i) => b.setAttribute("aria-selected", i === tab));
+  $("#pill").style.transform = `translateX(${tab * 100}%)`;
+  const b = $("#body"), R = D.receipt;
+  if (tab === 0) {
+    let h = `<div class="map">${MAP.svg(col, { viewBox: "0 206 900 560" })}<p></p></div>`, day = "";
+    D.trips.forEach((t, i) => {
+      if (t.day !== day) { day = t.day; h += `<h3 class="day">${day}</h3>`; }
+      h += `<button class="row" data-i="${i}" aria-pressed="${i === trip && !parkOnly}"><span class="m"><b>${t.to}へ</b><span>${t.start} から ${t.min} 分</span></span><span class="e"><span class="num">${t.km.toFixed(1)}</span>km</span></button>`;
+    });
+    b.innerHTML = h;
+    b.querySelectorAll(".row").forEach(r => r.onclick = () => { trip = +r.dataset.i; parkOnly = false; b.querySelectorAll(".row").forEach(o => o.setAttribute("aria-pressed", o === r)); drawRoute(); });
+    $(".map svg").insertAdjacentHTML("beforeend", `<g id="rt"></g>`);
+    drawRoute(true);
+  } else if (tab === 1) {
+    b.innerHTML = `<h3 class="day">今週</h3><div class="row"><span class="m"><b>${R.station}</b><span>${R.time} に ${R.liters} L、満タン</span></span><span class="e"><span class="num">${fmt(R.yen)}</span>円</span></div><p class="note">燃費 ${R.economy} km/L。これまでの平均は ${D.car.averageEconomy} km/L</p><button class="cta pri" style="width:100%">給油を撮る</button>`;
+    b.querySelector(".cta").onclick = openFuel;
+  } else {
+    b.innerHTML = `<h3 class="day">時期の近い順</h3>` + [...D.maintenance].sort((a, c) => days(a) - days(c)).map(m => { const [n, u] = left(m); return `<button class="row ${m.state === "soon" ? "due" : ""}" data-p="${m.part}"><span class="m"><b>${m.name}</b><span class="bar"><i style="width:${m.ratio * 100}%"></i></span></span><span class="e">${m.done ? "記録しました" : `あと<span class="num">${n}</span>${u}`}</span></button>`; }).join("");
+    b.querySelectorAll(".row").forEach(r => r.onclick = () => focusPart(r.dataset.p));
+  }
+};
+const drawRoute = still => {
+  const g = $("#rt"), t = D.trips[trip], out = t.from === D.car.parkedPlace, d = (t.from + t.to).includes("北山") ? north : MAP.route, c = "var(--paint)";
+  if (!g) return;
+  $(".map svg").setAttribute("viewBox", d === north && !parkOnly ? "-20 172 900 560" : "0 206 900 560");
+  $(".map p").classList.toggle("low", d === north && !parkOnly);
+  $(".map p").textContent = parkOnly ? `${D.car.parkedPlace}に駐車中` : `${t.from}から${t.to}`;
+  const mini = `<g id="mc"><path d="M-15 -30Q0 -38 15 -30V30Q0 37 -15 30Z" fill="${c}" stroke="var(--panel)" stroke-width="5"/><path d="M-10 -13Q0 -18 10 -13L8 -4H-8ZM-8 18H8L10 24H-10Z" fill="var(--panel)"/></g>`;
+  if (parkOnly) { g.innerHTML = `<circle cx="162" cy="548" r="62" fill="${c}" opacity=".2"/>${mini}`; $("#mc").setAttribute("transform", "translate(162 548) scale(1.35)"); return; }
+  g.innerHTML = `<path d="${d}" fill="none" stroke="var(--panel)" stroke-width="22" stroke-linecap="round"/><path id="rp" d="${d}" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round"/><g id="pins"></g>${mini}`;
+  const p = $("#rp"), n = p.getTotalLength(), o = p.getPointAtLength(out ? 0 : n);
+  $("#pins").innerHTML = `<circle cx="${o.x}" cy="${o.y}" r="17" fill="var(--panel)" stroke="${c}" stroke-width="8"/>`;
+  p.style.strokeDasharray = `${n} ${n}`;
+  const at = k => {
+    p.style.strokeDashoffset = (out ? 1 : -1) * n * (1 - k);
+    const l = out ? n * k : n * (1 - k), a = p.getPointAtLength(l), b = p.getPointAtLength(clamp(l + (out ? -6 : 6), 0, n));
+    $("#mc")?.setAttribute("transform", `translate(${a.x} ${a.y}) rotate(${Math.atan2(a.x - b.x, b.y - a.y) * 180 / Math.PI}) scale(1.2)`);
+  };
+  if (still || calm) return at(1);
+  const run = performance.now() + 120;
+  const step = now => { if (!p.isConnected) return; const k = clamp((now - run) / 1000); at(Math.max(.01, k < .5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2)); if (k < 1) requestAnimationFrame(step); };
+  at(.01); requestAnimationFrame(step);
+};
+$$(".tabs button").forEach((b, i) => b.onclick = () => { tab = i; parkOnly = false; drawBody(); if (!tab) drawRoute(); });
+$("#toMaint").onclick = () => { tab = 2; drawBody(); setSheet(true); };
+$("#toPark").onclick = () => { tab = 0; parkOnly = true; drawBody(); setSheet(true); };
+
+const R = D.receipt;
+const buildFuel = () => {
+  const ink = "#26332d", f = `font-family="Zen Kaku Gothic Antique,sans-serif" fill="${ink}"`;
+  const mark = (k, x, y, w, h) => { const bad = R.unsure.includes(k), c = bad ? "#A85B00" : "#1F5A46"; return `<rect class="mk" data-k="${k}" x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${c}" fill-opacity=".1" stroke="${c}" stroke-width="1.3" ${bad ? 'stroke-dasharray="4 3"' : ""}/>`; };
+  const line = (y, a, b, k, bold) => `<g ${f} font-size="${bold ? 15 : 12.5}" font-weight="${bold ? 700 : 500}"><text x="34" y="${y}">${a}</text><text x="256" y="${y}" text-anchor="end" ${R.unsure.includes(k) ? 'opacity=".62" filter="url(#smear)"' : ""}>${b}</text></g>${k === "when" ? mark(k, 138, y - 14, 126, 19) : mark(k, 178, y - (bold ? 17 : 14), 86, bold ? 23 : 19)}`;
+  let zig = "M16 8"; for (let x = 16; x < 272; x += 8) zig += `L${x + 4} 4L${x + 8} 8`;
+  const fld = (k, n, v, u, mode) => `<label class="f"><span>${n}</span><div><input class="${u ? "num" : "jp"}" name="${k}" value="${v}" inputmode="${mode}">${u ? `<em>${u}</em>` : ""}</div></label>`;
+  $("#fuel").innerHTML = `<div class="in"><div class="top"><button class="round" id="fback" aria-label="ホームに戻る">${icon("back")}</button><h1>給油の確認</h1></div>
+  <div class="desk"><svg viewBox="0 0 288 264" aria-hidden="true"><defs><filter id="smear"><feGaussianBlur stdDeviation=".9 .25"/></filter><filter id="rs" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter><linearGradient id="pg" x1="0" y1="0" x2="1" y2=".25">${stop(0, "#fff") + stop(.46, "#f8faf8") + stop(.5, "#e9eeea") + stop(.56, "#fbfcfb") + stop(1, "#eef2ee")}</linearGradient><linearGradient id="sc" x1="0" y1="0" x2="0" y2="1">${stop(0, "#1F5A46", 0) + stop(1, "#1F5A46", .34)}</linearGradient></defs>
+  <g transform="rotate(-2.2 144 130)"><path d="M20 14H268V320H20Z" fill="${dark ? "#000" : "#17332a"}" opacity=".38" filter="url(#rs)" transform="translate(3 9)"/><path d="${zig}V330H16Z" fill="url(#pg)"/>
+  <text x="144" y="33" text-anchor="middle" ${f} font-size="16" font-weight="700">${R.station}</text>
+  ${line(60, "日付", `${R.date} ${R.time}`, "when")}
+  <path d="M30 74H258" stroke="${ink}" stroke-dasharray="3 3" opacity=".5"/>
+  ${line(97, "給油量", `${R.liters} L`, "liters")}${line(123, "単価", `${R.unitYen} 円`, "unitYen")}${line(153, "合計", `${fmt(R.yen)} 円`, "yen", true)}
+  <path d="M30 169H258" stroke="${ink}" stroke-dasharray="3 3" opacity=".5"/>${line(192, "メーター", `${fmt(R.odometerKm)} km`, "odometerKm")}
+  <text x="34" y="217" ${f} font-size="12.5" font-weight="500">満タン</text><text x="144" y="254" text-anchor="middle" ${f} font-size="12" font-weight="500">ご利用ありがとうございました</text>
+  <g id="scan" opacity="0"><rect x="16" y="-40" width="256" height="40" fill="url(#sc)"/><path d="M16 0H272" stroke="#1F5A46" stroke-width="2"/></g></g></svg></div>
+  <div class="form">${fld("liters", "給油量", R.liters, "L", "decimal")}${fld("unitYen", "単価", R.unitYen, "円", "numeric")}${fld("yen", "金額", fmt(R.yen), "円", "numeric")}${fld("when", "日時", `${R.date.slice(5)} ${R.time}`, null, "text")}${fld("station", "給油所", R.station, null, "text")}<button class="f tog" role="switch" aria-checked="${R.fullTank}" id="full"><b>満タン</b><i class="sw"></i></button>
+  <div class="f wide q" id="meter"><span><label for="odoIn">メーター</label></span><div><input class="num" id="odoIn" name="odometerKm" value="${fmt(R.odometerKm)}" inputmode="numeric"><em>km</em><button class="okb" id="okb">この値で合っている</button></div><p class="warn">${icon("warn", "var(--due)", 20)}<span>読み取りに自信がありません。<br>車のメーターと見比べてください</span></p></div></div>
+  <div class="res"><span>前回から ${fmt(R.odometerKm - R.lastOdometerKm)} km の燃費</span><div class="num">${R.economy}<span class="unit">km/L</span></div></div>
+  <button class="cta pri" id="save">給油を保存する</button></div>`;
+  $("#fback").onclick = () => go({ fuel: 0 });
+  $("#full").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
+  const sure = () => { const m = $("#meter"); m.classList.remove("q"); m.querySelector(".warn").innerHTML = `${icon("ok", "var(--ok)", 20)}<span>確かめた値を保存します</span>`; $("#okb").remove(); $("#odoIn").onchange = null; };
+  $("#okb").onclick = $("#odoIn").onchange = sure;
+  $("#save").onclick = () => {
+    const before = range; range = D.car.rangeFullKm; refresh(); go({ fuel: 0, sheet: 0, zoom: 0 });
+    snack("給油を保存しました", () => { range = before; refresh(); });
+    if (calm) return;
+    const el = $('.call[data-p="fuel"] .num'), t0 = performance.now() + 250;
+    const up = now => { if (!el.isConnected) return; const k = clamp((now - t0) / 700); el.textContent = fmt(Math.round(mix(before, range, 1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(up); };
+    requestAnimationFrame(up);
+  };
+};
+const fly = () => {
+  const root = $("#fuel .in"), base = root.getBoundingClientRect();
+  $("#scan").animate([{ transform: "translateY(10px)", opacity: 1 }, { transform: "translateY(270px)", opacity: 1, offset: .95 }, { transform: "translateY(280px)", opacity: 0 }], { duration: 900, delay: 320, easing: "cubic-bezier(.3,0,.4,1)", fill: "both" });
+  ["when", "liters", "unitYen", "yen", "odometerKm"].forEach((k, i) => {
+    const mk = root.querySelector(`.mk[data-k="${k}"]`), inp = root.querySelector(`[name="${k}"]`), delay = 480 + i * 150;
+    mk.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay, fill: "both" });
+    inp.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 100, delay: delay + 430, fill: "both" });
+    const a = mk.getBoundingClientRect(), b = inp.getBoundingClientRect(), el = document.createElement("div");
+    el.className = "fly num"; el.textContent = inp.value; root.append(el);
+    const p = (x, y, s) => `translate(${x}px,${y}px) scale(${s})`, x0 = a.left - base.left, y0 = a.top - base.top - 4, x1 = b.left - base.left - 10, y1 = b.top - base.top + 8;
+    el.animate([{ transform: p(x0, y0, .8), opacity: 0 }, { transform: p(x0, y0 - 6, 1.06), opacity: 1, offset: .2 }, { transform: p(x1, y1, 1), opacity: 1, offset: .92 }, { transform: p(x1, y1, 1), opacity: 0 }], { duration: 520, delay, easing: "cubic-bezier(.2,0,0,1)", fill: "both" }).onfinish = () => el.remove();
+  });
+};
+const openFuel = () => { buildFuel(); $("#fuel").scrollTop = 0; go({ fuel: 1 }); if (!calm) fly(); };
+$("#toFuel").onclick = openFuel;
+addEventListener("keydown", e => { if (e.key !== "Escape") return; if (T.fuel) go({ fuel: 0 }); else if (T.zoom) unfocus(); else if (T.sheet) setSheet(false); });
+
+const today = D.trips.filter(t => t.day === "今日"), sum = k => today.reduce((a, t) => a + t[k], 0);
+$("#odo").textContent = fmt(D.car.odometerKm); $("#eco").textContent = D.car.fuelEconomy;
+$("#sum").innerHTML = `${sum("km").toFixed(1)}<span class="unit">km</span><em>${today.length} 回、${sum("min")} 分</em>`;
+const layout = () => { measure(); drawTable(); drawLens(); drawCalls(); if (part) drawInfo(); render(); };
+drawBody(); buildFuel(); aria(false); layout();
+const first = q.get("screen"), zoomTo = q.get("part");
+if (first === "sheet") { if (q.get("tab")) { tab = +q.get("tab"); drawBody(); } aria(true); jump({ sheet: 1 }); }
+if (first === "fuel") jump({ fuel: 1 });
+if (zoomTo) { part = zoomTo; drawInfo(); jump({ zoom: 1, arc: byPart(zoomTo).ratio }); }
+if (q.get("angle")) jump({ angle: +q.get("angle"), labels: 0 });
+addEventListener("resize", layout);
+
+const span = (ms, fn) => new Promise(done => { const t0 = performance.now(); const f = now => { const k = clamp((now - t0) / ms); if (fn) fn(k); if (k < 1) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+window.demo = async () => {
+  jump({ sheet: 0, zoom: 0, angle: 0, fuel: 0, labels: 1 });
+  held.add("angle"); go({ labels: 0 });
+  await span(1700, k => { V.angle = 60 * Math.sin(k * Math.PI * 1.5); go(); });
+  held.delete("angle"); go({ angle: 0, labels: 1 });
+  await span(650);
+  focusPart("engine"); await span(1650);
+  unfocus(); await span(500);
+  tab = 0; parkOnly = false; trip = 0; drawBody(); setSheet(true); await span(1650);
+  setSheet(false); await span(400);
+  openFuel(); await span(1950);
+};
+</script>
+</body>
+</html>

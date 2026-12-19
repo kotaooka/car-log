@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>書体の候補</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=Lexend:wght@500&family=Michroma&family=Murecho:wght@400;500;700&family=Red+Hat+Display:wght@700&family=Zen+Kaku+Gothic+Antique:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:412px;background:#E6ECE7;color:#17231E;font-size:16px;line-height:1.6}
+section{padding:28px 20px 32px;font-family:var(--j),sans-serif}
+section:nth-of-type(2){background:#FBFDFB}
+.k{display:flex;align-items:baseline;gap:10px;font-weight:700;font-size:15px}
+.k b{font-size:20px}
+.why{font-size:14px;color:#48584F;font-weight:500}
+h2{font-size:29px;line-height:1.3;font-weight:700;margin:18px 0 8px}
+.n{font-family:var(--n);font-weight:var(--w);font-variant-numeric:tabular-nums;letter-spacing:var(--t,0)}
+.odo{font-size:42px;line-height:1.2;margin-top:18px}
+.n small{font-family:var(--j);font-weight:500;font-size:17px;margin-left:6px;letter-spacing:0}
+.two{display:flex;gap:28px;font-size:25px;margin-top:6px}
+.call{margin-top:18px;display:flex;align-items:center;justify-content:space-between;border-top:2px solid #A85B00;padding-top:8px;font-weight:700}
+.call span{color:#8F4C00}
+.call .n{font-size:21px;margin:0 4px}
+button{font:inherit;font-weight:700;width:100%;height:60px;border:0;border-radius:18px;background:#1F5A46;color:#FBFDFB;margin-top:16px}
+.a{--j:"Zen Kaku Gothic Antique";--n:Michroma;--w:400;--t:-.02em}
+.b{--j:Murecho;--n:Lexend;--w:500}
+.c{--j:"IBM Plex Sans JP";--n:"Red Hat Display";--w:700}
+</style>
+</head>
+<body>
+<script src="../data.js"></script>
+<script>
+const D = DATA, f = n => n.toLocaleString("ja-JP"), oil = D.maintenance.find(m => m.part === "engine");
+document.body.insertAdjacentHTML("beforeend", [
+  ["a", "Zen Kaku Gothic Antique と Michroma", "横に長い数字が、車体に付くエンブレムの字に近いため"],
+  ["b", "Murecho と Lexend", "字の間が広く、屋外でも数字を拾いやすいため"],
+  ["c", "IBM Plex Sans JP と Red Hat Display", "角のはっきりした字が、工具や整備書の印象に合うため"]
+].map(([c, n, w], i) => `<section class="${c}"><p class="k"><b>${i + 1}</b>${n}</p><p class="why">${w}</p><p class="n odo">${f(D.car.odometerKm)}<small>km</small></p><p class="n two"><span>${D.car.fuelEconomy}<small>km/L</small></span><span>${f(D.receipt.yen)}<small>円</small></span></p><h2>オイル交換が近いです</h2><p>前に替えてから走った距離をもとに、次の時期を出しています。部品を押すと、残りと記録のしかたが分かります。</p><p class="call">${oil.name}<span>あと<span class="n">${f(oil.leftKm)}</span>km</span></p><button>給油を撮る</button></section>`).join(""));
+</script>
+</body>
+</html>

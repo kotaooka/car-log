@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="car-log-drive.db" />
+        <exclude domain="database" path="car-log-drive.db-wal" />
+        <exclude domain="database" path="car-log-drive.db-shm" />
+        <exclude domain="database" path="car-log-drive.db-journal" />
+        <exclude domain="sharedpref" path="drive.xml" />
+        <exclude domain="file" path="mbgl-offline.db" />
+        <exclude domain="file" path="mbgl-offline.db-wal" />
+        <exclude domain="file" path="mbgl-offline.db-shm" />
+        <exclude domain="file" path="mbgl-offline.db-journal" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="drive.xml" />
+        <exclude domain="file" path="mbgl-offline.db" />
+        <exclude domain="file" path="mbgl-offline.db-wal" />
+        <exclude domain="file" path="mbgl-offline.db-shm" />
+        <exclude domain="file" path="mbgl-offline.db-journal" />
+    </device-transfer>
+</data-extraction-rules>
