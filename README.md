@@ -1,19 +1,24 @@
 <div align="center">
 
+<img src="docs/icon.svg" width="112" alt="">
+
 <h1>car-log</h1>
 
-<p><b>車 1 台の走行・給油・整備を、手間なく残す Android アプリです。</b></p>
+<p><b>車 1 台の走行・給油・整備を、手間なく残す Android アプリです。</b><br>
+乗れば走行が残り、レシートを撮れば給油が残ります。<br>
+次の整備の時期は、走った距離と日数から数えます。</p>
 
 <p>
 <a href="https://github.com/kotaooka/car-log/releases/latest"><b>ダウンロード（APK）</b></a> ·
 <a href="#できること"><b>できること</b></a> ·
-<a href="#インストール"><b>インストール</b></a>
+<a href="#使い始める"><b>使い始める</b></a> ·
+<a href="#外部への送信"><b>外部への送信</b></a>
 </p>
 
 <p>
-<a href="https://github.com/kotaooka/car-log/releases/latest"><img src="https://img.shields.io/github/v/release/kotaooka/car-log?style=flat&color=3B7A57" alt="Release"></a>
-<img src="https://img.shields.io/badge/Android-APK-3B7A57?style=flat" alt="Android APK">
-<a href="LICENSE"><img src="https://img.shields.io/github/license/kotaooka/car-log?style=flat&color=3B7A57" alt="License"></a>
+<a href="https://github.com/kotaooka/car-log/releases/latest"><img src="https://img.shields.io/github/v/release/kotaooka/car-log?style=flat&color=1443C6" alt="Release"></a>
+<img src="https://img.shields.io/badge/Android-APK-1443C6?style=flat" alt="Android APK">
+<a href="LICENSE"><img src="https://img.shields.io/github/license/kotaooka/car-log?style=flat&color=1443C6" alt="License"></a>
 </p>
 
 <p>
@@ -21,16 +26,13 @@
 <img src="docs/screens/drive.png" width="160" alt="走行と通った道">
 <img src="docs/screens/fuel.png" width="160" alt="レシートから読み取った給油の確認">
 <img src="docs/screens/care.png" width="160" alt="上から見た車と整備の時期">
-<img src="docs/screens/charts.png" width="160" alt="グラフ">
-<img src="docs/screens/roads.png" width="160" alt="これまでに走った道を重ねた地図">
-<img src="docs/screens/paint.png" width="160" alt="車の色を選ぶ">
 </p>
 
 <p><sub>画面はエミュレーターに架空の記録とレシートを入れて撮ったものです。</sub></p>
 
 </div>
 
-乗れば走行が残り、レシートを撮れば給油が残ります。次の整備の時期は、走った距離と日数から数えます。記録は端末の中に保存します。地図・地名・写真の読み取りでは通信します（[外部への送信](#外部への送信)）。
+記録は端末の中に保存します。会員登録や広告はありません。地図・地名・写真の読み取りでは通信します（[外部への送信](#外部への送信)）。
 
 ## できること
 
@@ -48,7 +50,11 @@
 - **グラフ**：燃費・月ごとの走行距離・月ごとの費用。直近 12 か月。表でも見られます
 - **書き出し・読み込み**：全データを JSON ファイルに書き出し、機種変更先などで読み込めます（読み込むと今のデータは置き換わります）。通った道と場所を含めるかは、書き出すときに選びます。v1 のファイルも読み込めます
 
-走行を自動で記録するには、「設定」→「走行の自動記録」で許可と車の登録をします。位置情報は「常に許可」が要ります。登録はいつでも外せます。
+<p align="center">
+<img src="docs/screens/charts.png" width="160" alt="燃費と走行距離のグラフ">
+<img src="docs/screens/roads.png" width="160" alt="これまでに走った道を重ねた地図">
+<img src="docs/screens/paint.png" width="160" alt="車の色を選ぶ">
+</p>
 
 ### 制限
 
@@ -71,9 +77,18 @@
 
 Android 9（API 28）以降の、ARM の CPU のスマホ（ほぼすべてのスマホ）。地図と地名のほかは、通信が無くても使えます。
 
-## インストール
+## 使い始める
 
-[Releases](https://github.com/kotaooka/car-log/releases) から `car-log-v<版>.apk` をダウンロードして開くか、PC から adb で入れます。
+1. [Releases](https://github.com/kotaooka/car-log/releases/latest) から `car-log-v<版>.apk` をスマホでダウンロードして開きます。「提供元不明のアプリ」の許可を求められたら、ダウンロードに使ったブラウザに許可します
+2. 最初の案内で、今の総走行距離とタンクの容量を入れ、地図と地名を出すかを選びます。どれも後から変えられます
+3. 走行を自動で記録するなら、案内の最後の「車を選ぶ」で、位置情報などの許可と車の Bluetooth の登録をします。位置情報は「常に許可」が要ります。後から「設定」→「走行の自動記録」でも登録でき、いつでも外せます
+4. 「整備項目」の間隔を、お乗りの車の取扱説明書に合わせて直します。車検の満了日もここで入れます
+
+ホームの画面を上になぞると、走行・給油・整備の一覧が開きます。
+
+新しい版は、同じ手順で上書きできます。データは残り、v1 の記録もそのまま引き継ぎます。
+
+PC から adb で入れるときは、次の 2 つを順に実行します。
 
 ```powershell
 gh release download --repo kotaooka/car-log --pattern "*.apk" --dir .\release --clobber
@@ -82,8 +97,6 @@ gh release download --repo kotaooka/car-log --pattern "*.apk" --dir .\release --
 ```powershell
 adb install -r (Get-ChildItem .\release\*.apk | Select-Object -First 1).FullName
 ```
-
-新しい版も同じ手順で上書きでき、データは残ります。
 
 ## 開発
 
