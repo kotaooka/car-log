@@ -2,6 +2,7 @@ package io.github.kotaooka.carlog.ui.settings
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -49,6 +50,7 @@ import io.github.kotaooka.carlog.ui.components.InputLine
 import io.github.kotaooka.carlog.ui.components.LinkLine
 import io.github.kotaooka.carlog.ui.components.SwitchLine
 import io.github.kotaooka.carlog.ui.theme.CarTheme
+import io.github.kotaooka.carlog.widget.CarWidget
 import io.github.kotaooka.carlog.ui.theme.LocalCarPaint
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import java.time.LocalDate
@@ -132,6 +134,15 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
             }
         }
 
+        if (remember { AppWidgetManager.getInstance(context)?.isRequestPinAppWidgetSupported == true }) {
+            Heading("ホーム画面")
+            Group {
+                LinkLine(R.drawable.ic_gauge, "ウィジェットを置く", "総走行距離と次の整備を、端末のホーム画面に出します") {
+                    AppWidgetManager.getInstance(context).requestPinAppWidget(CarWidget.name(context), null, null)
+                }
+            }
+        }
+
         Heading("地図と地名")
         Group {
             SwitchLine("地図を出す", MAP_NOTE, data.mapOn, onChange = actions.map)
@@ -155,7 +166,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
             LinkLine(R.drawable.ic_book, "ライセンス", "アプリ・書体・地図・車の 3D モデル", onClick = actions.licenses)
         }
         Text(
-            "給油・整備・通った道の内容は外へ送りません。外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）だけです。" +
+            "給油・整備・通った道の内容は外へ送りません。外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）だけです。駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。" +
                 "端末の Google バックアップが有効なら、通った道と場所を除く記録がバックアップに入ります。",
             style = textStyle(13, line = 1.65f), color = c.sub, modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
         )

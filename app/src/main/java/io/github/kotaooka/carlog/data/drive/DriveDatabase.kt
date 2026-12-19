@@ -95,6 +95,9 @@ interface DriveDao {
     @Query("SELECT tripId, lat, lon FROM trip_point WHERE id IN (SELECT MAX(p.id) FROM trip_point p JOIN trip t ON t.id = p.tripId WHERE t.endedAtMs IS NOT NULL GROUP BY p.tripId)")
     suspend fun ends(): List<TripEnd>
 
+    @Query("SELECT tripId, lat, lon FROM trip_point WHERE tripId = :tripId ORDER BY id")
+    suspend fun ends(tripId: Long): List<TripEnd>
+
     @Query("UPDATE trip SET startPlace = :name WHERE id = :id")
     suspend fun setStartPlace(id: Long, name: String)
 

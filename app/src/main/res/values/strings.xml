@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">car-log</string>
+    <string name="widget_note">総走行距離と、次の整備の時期</string>
 </resources>

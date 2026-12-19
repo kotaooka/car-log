@@ -4,7 +4,9 @@ import io.github.kotaooka.carlog.data.DriveSnapshot
 import io.github.kotaooka.carlog.data.DriveTrip
 import io.github.kotaooka.carlog.domain.TripSummary
 import io.github.kotaooka.carlog.domain.drive.Fix
+import io.github.kotaooka.carlog.domain.drive.GeoPoint
 import io.github.kotaooka.carlog.domain.drive.NamedPlace
+import io.github.kotaooka.carlog.domain.drive.PathThin
 import io.github.kotaooka.carlog.domain.drive.PlaceName
 import io.github.kotaooka.carlog.domain.drive.TripDistance
 import io.github.kotaooka.carlog.domain.drive.TripLink
@@ -16,6 +18,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 data class Spot(val lat: Double, val lon: Double, val name: String?)
 
@@ -27,6 +31,8 @@ data class Trip(
     val from: Spot?,
     val to: Spot?,
 )
+
+private const val ROAD_TOLERANCE_M = 12.0
 
 class DriveStore(private val dao: DriveDao) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -84,6 +90,14 @@ class DriveStore(private val dao: DriveDao) {
     }
 
     suspend fun summaries(): List<TripSummary> = dao.closedTrips().map { TripSummary(it.startedAtMs, it.endedAtMs ?: it.startedAtMs, it.meters) }
+
+    private val thinned = ConcurrentHashMap<Long, List<GeoPoint>>()
+
+    suspend fun roads(tripIds: List<Long>): Map<Long, List<GeoPoint>> = withContext(Dispatchers.IO) {
+        tripIds.associateWith { id ->
+            thinned[id] ?: PathThin.simplify(dao.ends(id).map { GeoPoint(it.lat, it.lon) }, ROAD_TOLERANCE_M).also { thinned[id] = it }
+        }
+    }
 
     suspend fun delete(tripId: Long) = dao.deleteTrip(tripId)
 

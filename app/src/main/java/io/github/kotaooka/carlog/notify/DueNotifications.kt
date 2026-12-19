@@ -2,9 +2,7 @@ package io.github.kotaooka.carlog.notify
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
@@ -13,11 +11,14 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.kotaooka.carlog.CarLogApp
-import io.github.kotaooka.carlog.MainActivity
+import io.github.kotaooka.carlog.Open
+import io.github.kotaooka.carlog.Opens
 import io.github.kotaooka.carlog.R
+import io.github.kotaooka.carlog.domain.Forecast
 import io.github.kotaooka.carlog.domain.MaintenanceDue
 import io.github.kotaooka.carlog.domain.NotificationPlanner
 import io.github.kotaooka.carlog.domain.OdometerEstimate
+import io.github.kotaooka.carlog.widget.CarWidget
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +30,7 @@ import java.util.concurrent.TimeUnit
 
 object DueNotifications {
     private const val CHANNEL = "due"
+    private const val GROUP_ID = -1
     private const val WORK = "due-check"
     private val lock = Mutex()
 
@@ -49,25 +51,23 @@ object DueNotifications {
         val repo = (context.applicationContext as CarLogApp).repository
         val s = repo.snapshot()
         val today = LocalDate.now()
-        val km = OdometerEstimate.of(repo.readings.first(), repo.trips.first())?.km
+        val readings = repo.readings.first()
+        val trips = repo.trips.first()
+        val km = OdometerEstimate.of(readings, trips)?.km
         val dues = s.items.map { MaintenanceDue.compute(it, s.records, today, km) }
-        val sent = NotificationPlanner.prune(repo.settings.notifiedKeys, today)
-        val notices = NotificationPlanner.plan(dues, today, sent)
-        val open = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        notices.forEach { n ->
+        val sent = NotificationPlanner.prune(repo.settings.notifiedKeys, today, dues)
+        val notices = NotificationPlanner.plan(dues, today, sent, Forecast.kmPerDay(readings, trips, System.currentTimeMillis()))
+        NotificationPlanner.shown(notices).forEach { n ->
             val notification = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(n.title)
                 .setContentText(n.text)
-                .setContentIntent(open)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(n.text))
+                .setContentIntent(Opens.pending(context, Open.Care(n.itemId)))
                 .setAutoCancel(true)
                 .build()
             try {
-                manager.notify(n.itemId.toInt(), notification)
+                manager.notify(n.itemId?.toInt() ?: GROUP_ID, notification)
             } catch (e: SecurityException) {
                 return@withLock
             }
@@ -77,19 +77,18 @@ object DueNotifications {
 
     private fun ensureChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "整備のお知らせ", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "日付で決まる整備の 7 日前と当日に知らせます"
-                },
-            )
-        }
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, "整備のお知らせ", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "整備の 7 日前と当日、距離で残り 500 km と次回の距離に着いたときに知らせます"
+            },
+        )
     }
 }
 
 class DueCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         DueNotifications.check(applicationContext)
+        CarWidget.refresh(applicationContext)
         return Result.success()
     }
 }

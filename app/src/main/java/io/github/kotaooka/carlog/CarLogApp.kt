@@ -9,6 +9,7 @@ import io.github.kotaooka.carlog.data.drive.DriveStore
 import io.github.kotaooka.carlog.drive.PlaceLookup
 import io.github.kotaooka.carlog.drive.TripService
 import io.github.kotaooka.carlog.notify.DueNotifications
+import io.github.kotaooka.carlog.widget.CarWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,5 +42,7 @@ class CarLogApp : Application() {
         super.onCreate()
         syncTrips()
         DueNotifications.schedule(this)
+        scope.launch { Opens.publishShortcuts(this@CarLogApp) }
+        scope.launch { CarWidget.watch(this@CarLogApp, repository) }
     }
 }

@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import io.github.kotaooka.carlog.R
 import io.github.kotaooka.carlog.domain.CarPart
 import io.github.kotaooka.carlog.domain.Due
+import io.github.kotaooka.carlog.domain.Forecast
 import io.github.kotaooka.carlog.domain.MaintenanceDue
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import io.github.kotaooka.carlog.ui.AppData
@@ -396,7 +397,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
                 }
             }
             Detail(
-                focused, byPart.getValue(part), if (finished) written else null, { focusOn(it) }, actions,
+                data, focused, byPart.getValue(part), if (finished) written else null, { focusOn(it) }, actions,
                 Modifier.offset(y = (ly + r + 14f).dp).graphicsLayer {
                     alpha = detail
                     translationY = (1 - zoom.value) * 26f * d
@@ -546,7 +547,7 @@ private fun Call(due: Due, count: Int, left: Boolean, fade: Float, width: Float,
 }
 
 @Composable
-private fun Detail(due: Due, mates: List<Due>, written: MaintenanceRecord?, onPick: (Due) -> Unit, actions: CareActions, modifier: Modifier) {
+private fun Detail(data: AppData, due: Due, mates: List<Due>, written: MaintenanceRecord?, onPick: (Due) -> Unit, actions: CareActions, modifier: Modifier) {
     val c = CarTheme.colors
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val (prefix, value) = remainingText(due)
@@ -579,16 +580,17 @@ private fun Detail(due: Due, mates: List<Due>, written: MaintenanceRecord?, onPi
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Glyph(if (due.warn) R.drawable.ic_warn else if (due.recorded) R.drawable.ic_ok else R.drawable.ic_none, 20.dp, if (due.warn) c.warn else c.sub)
-            Text(status(due, written != null), style = textStyle(14), color = c.ink, modifier = Modifier.weight(1f, fill = false).padding(horizontal = 7.dp))
+            Text(status(due, written != null, data), style = textStyle(14), color = c.ink, modifier = Modifier.weight(1f, fill = false).padding(horizontal = 7.dp))
             Glyph(R.drawable.ic_pen, 18.dp, c.sub)
         }
     }
 }
 
-private fun status(due: Due, done: Boolean): String {
+private fun status(due: Due, done: Boolean, data: AppData): String {
     if (done) return "今日の記録に、費用やメモを足せます"
     if (!due.recorded) return "前回か次回を入れると、時期を出します"
-    val other = if (due.kmIsCloser) due.remainingDays?.let { if (it >= 0) "日数ではあと ${daysText(it)}" else "日数では過ぎています" }
+    val soon = if (due.kmIsCloser) Forecast.dateOf(due, data.kmPerDay, data.today) else null
+    val other = if (soon != null) "今の走り方だと ${Forecast.text(soon, data.today)}ごろ" else if (due.kmIsCloser) due.remainingDays?.let { if (it >= 0) "日数ではあと ${daysText(it)}" else "日数では過ぎています" }
     else due.remainingKm?.let { if (it >= 0) "距離ではあと ${Fmt.km(it)} km" else "距離では過ぎています" }
     val head = when {
         due.overdue -> "時期を過ぎています"

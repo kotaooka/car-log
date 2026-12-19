@@ -1,6 +1,7 @@
 package io.github.kotaooka.carlog.ui.fuel
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -99,6 +100,7 @@ fun FuelEditScreen(
     data: AppData,
     editId: Long?,
     startWithCamera: Boolean,
+    photo: Uri?,
     onSave: (FuelEntry, Boolean) -> Unit,
     onDelete: (Long) -> Unit,
     onClose: () -> Unit,
@@ -106,6 +108,7 @@ fun FuelEditScreen(
     val c = CarTheme.colors
     val original = editId?.let { id -> data.fuel.firstOrNull { it.id == id } }
     var shooting by rememberSaveable { mutableStateOf(if (startWithCamera) ScanTarget.RECEIPT else null) }
+    var shared by rememberSaveable { mutableStateOf(photo) }
     var scan by remember { mutableStateOf<Scan?>(null) }
     var epochDay by rememberSaveable { mutableLongStateOf(original?.date?.toEpochDay() ?: data.today.toEpochDay()) }
     var odo by rememberSaveable { mutableStateOf(original?.odometerKm?.let { Fmt.km(it) } ?: "") }
@@ -147,6 +150,8 @@ fun FuelEditScreen(
     shooting?.let { target ->
         CameraScreen(
             target,
+            given = if (target == ScanTarget.RECEIPT) shared else null,
+            onGiven = { shared = null },
             onClose = { if (target == ScanTarget.RECEIPT && startWithCamera && !changed) onClose() else shooting = null },
             onManual = { shooting = null },
             onRead = { photo, lines ->

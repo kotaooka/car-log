@@ -72,7 +72,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.kotaooka.carlog.R
 import io.github.kotaooka.carlog.data.drive.Trip
+import io.github.kotaooka.carlog.data.drive.Spot
 import io.github.kotaooka.carlog.domain.CarPart
+import io.github.kotaooka.carlog.domain.Insight
 import io.github.kotaooka.carlog.domain.MaintenanceDue
 import io.github.kotaooka.carlog.domain.drive.Frame
 import io.github.kotaooka.carlog.domain.drive.FlatView
@@ -123,6 +125,9 @@ class HomeActions(
     val item: (Long) -> Unit,
     val trip: (Long) -> Unit,
     val charts: () -> Unit,
+    val roads: () -> Unit,
+    val insight: (Insight) -> Unit,
+    val guide: (Spot) -> Unit,
     val items: () -> Unit,
     val settings: () -> Unit,
     val meter: () -> Unit,
@@ -150,7 +155,7 @@ private fun anchor(part: CarPart?): Offset? = when (part) {
 }
 
 @Composable
-fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.carlog.domain.drive.Fix>>, live: io.github.kotaooka.carlog.drive.LiveTrip?, actions: HomeActions) {
+fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.carlog.domain.drive.Fix>>, live: io.github.kotaooka.carlog.drive.LiveTrip?, read: Set<String>, park: Boolean, onParked: () -> Unit, actions: HomeActions) {
     val c = CarTheme.colors
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -172,6 +177,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
     val trip = data.trips.firstOrNull { it.id == chosen } ?: data.trips.firstOrNull()
     val dueList = remember(data) { MaintenanceDue.sortForHome(dues(data)) }
     val nearest = dueList.firstOrNull { it.recorded }
+    val insight = remember(data, read) { insights(data).firstOrNull { it.key !in read } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.bg).clip(RoundedCornerShape(0.dp))) {
         val w = maxWidth.value
@@ -256,6 +262,21 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
         suspend fun release(velocityPx: Float) {
             val v = -velocityPx / range
             settle(if (p.value + v * 0.18f > 0.5f) 1f else 0f, v)
+        }
+
+        fun showParking() {
+            if (data.trips.none { it.to != null }) actions.tell("走行を記録すると、停めた場所がここに出ます")
+            else {
+                chosen = data.trips.first { it.to != null }.id
+                parked = true
+                scope.launch { settle(1f) }
+            }
+        }
+        LaunchedEffect(park) {
+            if (park) {
+                onParked()
+                showParking()
+            }
         }
 
         LaunchedEffect(Unit) {
@@ -347,17 +368,10 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
 
         val homeAlpha by remember { derivedStateOf { 1f - smooth(0.04f, 0.4f, p.value) } }
         if (homeAlpha > 0f) {
-            HomeTop(data, live, actions, Modifier.graphicsLayer { alpha = homeAlpha; translationY = -18f * d * p.value }.onSizeChanged { headerPx = it.height.toFloat() })
+            HomeTop(data, live, insight, actions, Modifier.graphicsLayer { alpha = homeAlpha; translationY = -18f * d * p.value }.onSizeChanged { headerPx = it.height.toFloat() })
             HomeFoot(
                 data, nearest, hookX, actions,
-                onParking = {
-                    if (data.trips.none { it.to != null }) actions.tell("走行を記録すると、停めた場所がここに出ます")
-                    else {
-                        chosen = data.trips.first { it.to != null }.id
-                        parked = true
-                        scope.launch { settle(1f) }
-                    }
-                },
+                onParking = ::showParking,
                 modifier = Modifier.offset(y = footTop.dp).graphicsLayer { alpha = homeAlpha; translationY = 26f * d * p.value }.onSizeChanged { footPx = it.height.toFloat() },
             )
         }
@@ -504,7 +518,10 @@ private fun TripTop(trip: Trip?, parked: Boolean, data: AppData, onClose: () -> 
                 }
             }
         }
-        if (trip != null) {
+        val spot = trip?.to
+        if (parked && spot != null) {
+            RoundButton("地図アプリで開く", { actions.guide(spot) }) { Icon(ImageVector.vectorResource(R.drawable.ic_open), contentDescription = null) }
+        } else if (trip != null) {
             RoundButton("この走行の詳細", { actions.trip(trip.id) }) { Icon(ImageVector.vectorResource(R.drawable.ic_map), contentDescription = null) }
         }
     }

@@ -36,7 +36,21 @@ private fun routeSource(route: List<GeoPoint>): String {
     return """{"type":"geojson","data":{"type":"FeatureCollection","features":[$path,${point(route.first(), "start")},${point(route.last(), "end")}]}}"""
 }
 
-fun mapStyle(c: CarColors, route: List<GeoPoint> = emptyList()): String {
+private fun roadsSource(roads: List<List<GeoPoint>>) = buildString {
+    append("""{"type":"geojson","data":{"type":"FeatureCollection","features":[""")
+    roads.forEachIndexed { i, road ->
+        if (i > 0) append(',')
+        append("""{"type":"Feature","properties":{},"geometry":{"type":"LineString","coordinates":[""")
+        road.forEachIndexed { j, p ->
+            if (j > 0) append(',')
+            append('[').append(Math.round(p.lon * 1e5) / 1e5).append(',').append(Math.round(p.lat * 1e5) / 1e5).append(']')
+        }
+        append("]}}")
+    }
+    append("]}}")
+}
+
+fun mapStyle(c: CarColors, route: List<GeoPoint> = emptyList(), roads: List<List<GeoPoint>> = emptyList()): String {
     val major = "\"motorway\",\"trunk\",\"primary\""
     val middle = "\"secondary\",\"tertiary\""
     val minor = "\"minor\",\"service\",\"unclassified\",\"residential\""
@@ -62,13 +76,17 @@ fun mapStyle(c: CarColors, route: List<GeoPoint> = emptyList()): String {
         label("station", "poi", """["all",["==",["get","class"],"railway"],["==",["get","subclass"],"station"]]""", "11.5", text, halo, 13.0, 16.0),
         label("town", "place", """["in",["get","class"],["literal",["suburb","quarter","neighbourhood","village"]]]""", "12", text, halo, 11.5, 15.5),
         label("city", "place", """["in",["get","class"],["literal",["city","town"]]]""", "14", c.ink.hex(), halo, 5.0, 13.0),
+    ) + (
+        if (roads.isEmpty()) emptyList() else listOf(
+            """{"id":"roads","type":"line","source":"roads","layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"${c.accent.hex()}","line-opacity":0.55,"line-width":${width(6 to 1.8, 12 to 3.0, 16 to 7.0)}}}""",
+        )
     ) + if (route.size < 2) emptyList() else listOf(
         line("route-edge", c.bg.hex(), 8.5),
         line("route-line", c.accent.hex(), 5.0),
         dot("route-start", "start", 5.0, c.surface.hex(), c.accent.hex(), 4.0),
         dot("route-end", "end", 6.5, c.ink.hex(), c.surface.hex(), 2.5),
     )
-    val extra = if (route.size < 2) "" else ""","route":${routeSource(route)}"""
+    val extra = if (route.size >= 2) ""","route":${routeSource(route)}""" else if (roads.isNotEmpty()) ""","roads":${roadsSource(roads)}""" else ""
     return """{"version":8,"glyphs":"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
 "sources":{"m":{"type":"vector","url":"https://tiles.openfreemap.org/planet"}$extra},"layers":[${layers.joinToString(",")}]}"""
 }

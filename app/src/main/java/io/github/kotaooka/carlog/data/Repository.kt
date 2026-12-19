@@ -74,6 +74,15 @@ class Settings(context: Context) {
         _welcomed.value = true
     }
 
+    private val _readInsights = MutableStateFlow(prefs.getStringSet(KEY_READ, emptySet())?.toSet() ?: emptySet())
+    val readInsights: StateFlow<Set<String>> = _readInsights
+
+    fun setInsightsRead(keys: Set<String>, alive: Set<String>) {
+        val next = _readInsights.value.filter { it in alive }.toSet() + keys
+        prefs.edit().putStringSet(KEY_READ, next).apply()
+        _readInsights.value = next
+    }
+
     var scanNoticeSeen: Boolean
         get() = prefs.getBoolean(KEY_SCAN_NOTICE, false)
         set(v) = prefs.edit().putBoolean(KEY_SCAN_NOTICE, v).apply()
@@ -101,6 +110,7 @@ class Settings(context: Context) {
         const val KEY_PLACES = "placesOn"
         const val KEY_WELCOMED = "welcomed"
         const val KEY_SCAN_NOTICE = "scanNoticeSeen"
+        const val KEY_READ = "readInsights"
         const val KEY_NOTIFIED = "notifiedKeys"
     }
 }

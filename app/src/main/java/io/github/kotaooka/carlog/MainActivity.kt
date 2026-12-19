@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,12 +21,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) Opens.read(intent)?.let { vm.open.value = it }
         setContent {
             val paint by vm.paint.collectAsStateWithLifecycle()
             CarLogTheme(paint) {
                 AppNav(vm)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Opens.read(intent)?.let { vm.open.value = it }
     }
 
     override fun onResume() {

@@ -1,7 +1,9 @@
 package io.github.kotaooka.carlog.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -41,6 +44,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.kotaooka.carlog.Open
+import io.github.kotaooka.carlog.domain.InsightKind
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import io.github.kotaooka.carlog.drive.TripService
 import io.github.kotaooka.carlog.notify.DueNotifications
@@ -49,11 +54,13 @@ import io.github.kotaooka.carlog.ui.care.CareActions
 import io.github.kotaooka.carlog.ui.care.CareScreen
 import io.github.kotaooka.carlog.ui.charts.ChartsScreen
 import io.github.kotaooka.carlog.ui.drive.CarLinkScreen
+import io.github.kotaooka.carlog.ui.drive.RoadsScreen
 import io.github.kotaooka.carlog.ui.drive.TripScreen
 import io.github.kotaooka.carlog.ui.fuel.FuelEditScreen
 import io.github.kotaooka.carlog.ui.fuel.MeterScreen
 import io.github.kotaooka.carlog.ui.home.HomeActions
 import io.github.kotaooka.carlog.ui.home.HomeScreen
+import io.github.kotaooka.carlog.ui.home.insights
 import io.github.kotaooka.carlog.ui.items.ItemEditScreen
 import io.github.kotaooka.carlog.ui.items.ItemsScreen
 import io.github.kotaooka.carlog.ui.maintenance.MaintenanceEditScreen
@@ -85,6 +92,9 @@ fun AppNav(vm: CarViewModel) {
     val pending by vm.pendingImport.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var linkNext by rememberSaveable { mutableStateOf(false) }
+    val read by vm.readInsights.collectAsStateWithLifecycle()
+    val open by vm.open.collectAsStateWithLifecycle()
+    var park by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val c = CarTheme.colors
 
@@ -160,6 +170,16 @@ fun AppNav(vm: CarViewModel) {
                             item = { go("item?id=$it") },
                             trip = { go("trip?id=$it") },
                             charts = { go("charts") },
+                            roads = { go("roads") },
+                            insight = {
+                                vm.setInsightsRead(setOf(it.key), insights(vm.data.value).map { i -> i.key }.toSet())
+                                go(if (it.kind == InsightKind.CARE_SOON) "care?id=${it.itemId}" else if (it.kind == InsightKind.METER) "meter" else "charts")
+                            },
+                            guide = { spot ->
+                                val at = "${spot.lat},${spot.lon}"
+                                val place = "geo:$at?q=$at(${Uri.encode("停めた場所")})".toUri()
+                                if (runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, place).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) tell("地図アプリがありません")
+                            },
                             items = { go("items") },
                             settings = { go("settings") },
                             meter = { go("meter") },
@@ -175,7 +195,7 @@ fun AppNav(vm: CarViewModel) {
                             tell = tell,
                         )
                     }
-                    HomeScreen(data, vm::path, live, actions)
+                    HomeScreen(data, vm::path, live, read, park, { park = false }, actions)
                 }
                 composable("care?id={id}", idArgument) { entry ->
                     CareScreen(
@@ -213,6 +233,7 @@ fun AppNav(vm: CarViewModel) {
                         }, ::back)
                     }
                 }
+                composable("roads") { RoadsScreen(data, vm::roads, { go("trip?id=$it") }, ::back) }
                 composable("charts") { ChartsScreen(data, ::back) }
                 composable("meter") { MeterScreen(data, { vm.addReading(it) }, ::back) }
                 composable("items") { ItemsScreen(data, { go("item?id=$it") }, { go("item?id=-1") }, vm::setIntervalsReviewed, ::back) }
@@ -234,9 +255,13 @@ fun AppNav(vm: CarViewModel) {
                         ),
                     )
                 }
-                composable("fuel?id={id}&camera={camera}", idArgument + navArgument("camera") { type = NavType.BoolType; defaultValue = false }) { entry ->
+                composable(
+                    "fuel?id={id}&camera={camera}&photo={photo}",
+                    idArgument + navArgument("camera") { type = NavType.BoolType; defaultValue = false } +
+                        navArgument("photo") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ) { entry ->
                     FuelEditScreen(
-                        data, entry.id(), entry.arguments?.getBoolean("camera") == true,
+                        data, entry.id(), entry.arguments?.getBoolean("camera") == true, entry.arguments?.getString("photo")?.toUri(),
                         onSave = { e, measured ->
                             if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
                                 vm.saveFuel(e, measured)
@@ -274,6 +299,26 @@ fun AppNav(vm: CarViewModel) {
                 nav.currentBackStackEntryFlow.first()
                 nav.navigate("car") { launchSingleTop = true }
                 linkNext = false
+            }
+        }
+        val wanted = open
+        if (data.loaded && data.welcomed && wanted != null) {
+            LaunchedEffect(wanted) {
+                nav.currentBackStackEntryFlow.first()
+                vm.open.value = null
+                val here = nav.currentBackStackEntry
+                val page = here?.destination?.route?.substringBefore("?")
+                when (wanted) {
+                    Open.Home -> Unit
+                    Open.Scan -> if (page != "fuel" || here.id() != null) nav.navigate("fuel?id=-1&camera=true")
+                    Open.Write -> if (page != "maintenance" || here.id() != null) nav.navigate("maintenance?id=-1&item=-1")
+                    is Open.Care -> if (page != "care" || here.id() != wanted.itemId) nav.navigate("care?id=${wanted.itemId ?: -1}")
+                    is Open.Receipt -> nav.navigate("fuel?id=-1&camera=true&photo=${Uri.encode(wanted.photo.toString())}")
+                    Open.Parking -> {
+                        park = true
+                        if (page in listOf("fuel", "maintenance", "item", "meter")) nav.navigate("home") else nav.popBackStack("home", false)
+                    }
+                }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp)) { shown ->

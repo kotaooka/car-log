@@ -131,13 +131,14 @@ private sealed interface Stage {
 }
 
 @Composable
-fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, onRead: (Bitmap, List<TextLine>) -> Boolean) {
+fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, given: Uri? = null, onGiven: () -> Unit = {}, onRead: (Bitmap, List<TextLine>) -> Boolean) {
     val context = LocalContext.current
     val settings = (context.applicationContext as CarLogApp).repository.settings
     var told by rememberSaveable { mutableStateOf(settings.scanNoticeSeen) }
     BackHandler(onBack = onClose)
     if (!told) {
         Notice(
+            shared = given != null,
             onAgree = {
                 settings.scanNoticeSeen = true
                 told = true
@@ -147,6 +148,7 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
         return
     }
     val scope = rememberCoroutineScope()
+    var waiting by remember { mutableStateOf(given != null) }
     var stage by remember { mutableStateOf<Stage>(Stage.Aim) }
     var granted by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var refused by rememberSaveable { mutableStateOf(false) }
@@ -154,13 +156,13 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
         granted = it
         refused = !it
     }
-    LaunchedEffect(Unit) { if (!granted && !refused) ask.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(waiting, stage) { if (!waiting && stage == Stage.Aim && !granted && !refused) ask.launch(Manifest.permission.CAMERA) }
     LifecycleResumeEffect(Unit) {
         granted = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         onPauseOrDispose { }
     }
 
-    fun read(first: Stage, load: suspend () -> Bitmap) {
+    fun read(first: Stage, done: () -> Unit = {}, load: suspend () -> Bitmap) {
         if (stage is Stage.Work || stage == Stage.Shoot) return
         stage = first
         scope.launch {
@@ -168,7 +170,10 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
             stage = try {
                 photo = load()
                 stage = Stage.Work(photo)
-                if (onRead(photo, recognize(photo))) return@launch
+                if (onRead(photo, recognize(photo))) {
+                    done()
+                    return@launch
+                }
                 Stage.Failed(photo, target.failure)
             } catch (e: CancellationException) {
                 throw e
@@ -177,6 +182,7 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
             } catch (e: Exception) {
                 Stage.Failed(photo, "写真を読めませんでした。もう一度撮るか、別の写真を選んでください")
             }
+            done()
         }
     }
 
@@ -185,10 +191,19 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
     }
     val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
+    LaunchedEffect(Unit) {
+        if (given != null) {
+            read(Stage.Work(null), onGiven) { withContext(Dispatchers.IO) { decode(context, given) } }
+            waiting = false
+        }
+    }
+
     DarkScreen(stage !is Stage.Failed && granted)
     Box(Modifier.fillMaxSize().background(Shade)) {
         when (val s = stage) {
-            Stage.Aim, Stage.Shoot -> if (granted) {
+            Stage.Aim, Stage.Shoot -> if (waiting) {
+                Working(null)
+            } else if (granted) {
                 Finder(target, s == Stage.Shoot, { shot -> read(Stage.Shoot) { shot() } }, choose, onManual, onClose)
             } else {
                 Blocked(refused, { ask.launch(Manifest.permission.CAMERA) }, choose, onManual, onClose)
@@ -437,13 +452,13 @@ private fun Blocked(refused: Boolean, onAsk: () -> Unit, onPick: () -> Unit, onM
 }
 
 @Composable
-private fun Notice(onAgree: () -> Unit, onManual: () -> Unit, onClose: () -> Unit) {
+private fun Notice(shared: Boolean, onAgree: () -> Unit, onManual: () -> Unit, onClose: () -> Unit) {
     Sheet(
         "写真の読み取りについて",
         "写真は端末の中で読み取ります。写真と読み取った内容は、外へ送らず、保存もしません。\n\n読み取りには Google の ML Kit を使います。ML Kit は、端末の機種・アプリの版・処理にかかった時間などを Google に送ることがあります。送りたくないときは「手で入れる」を使ってください。",
         onClose, null,
     ) {
-        PrimaryButton("分かりました。撮る", onAgree, Modifier.fillMaxWidth())
+        PrimaryButton(if (shared) "分かりました。読み取る" else "分かりました。撮る", onAgree, Modifier.fillMaxWidth())
         SecondaryButton("手で入れる", onManual, Modifier.fillMaxWidth())
     }
 }

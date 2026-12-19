@@ -9,7 +9,20 @@ import java.time.temporal.TemporalAdjusters
 
 data class TripTotal(val meters: Double, val count: Int, val minutes: Int)
 
+data class TripReview(val total: TripTotal, val days: Int, val longest: TripSummary?)
+
 object TripStats {
+    fun years(trips: List<TripSummary>, zone: ZoneId): List<Int> = trips.map { day(it, zone).year }.distinct().sortedDescending()
+
+    fun review(trips: List<TripSummary>, year: Int?, zone: ZoneId): TripReview {
+        val inside = trips.filter { year == null || day(it, zone).year == year }
+        return TripReview(
+            TripTotal(inside.sumOf { it.meters }, inside.size, (inside.sumOf { it.endedAtMs - it.startedAtMs } / 60_000).toInt()),
+            inside.map { day(it, zone) }.distinct().size,
+            inside.maxByOrNull { it.meters },
+        )
+    }
+
     fun day(trip: TripSummary, zone: ZoneId): LocalDate = Instant.ofEpochMilli(trip.startedAtMs).atZone(zone).toLocalDate()
 
     fun weekStart(today: LocalDate): LocalDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))

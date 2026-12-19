@@ -11,6 +11,7 @@ import java.time.LocalDateTime
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.kotaooka.carlog.CarLogApp
+import io.github.kotaooka.carlog.Open
 import io.github.kotaooka.carlog.data.Repository
 import io.github.kotaooka.carlog.domain.CarPaint
 import io.github.kotaooka.carlog.domain.model.FuelEntry
@@ -26,6 +27,7 @@ import java.time.LocalDate
 import io.github.kotaooka.carlog.data.drive.DriveStore
 import io.github.kotaooka.carlog.data.drive.Spot
 import io.github.kotaooka.carlog.data.drive.Trip
+import io.github.kotaooka.carlog.domain.Forecast
 import io.github.kotaooka.carlog.domain.Odometer
 import io.github.kotaooka.carlog.domain.OdometerEstimate
 import io.github.kotaooka.carlog.domain.OdometerReading
@@ -48,6 +50,7 @@ data class AppData(
     val mapOn: Boolean = false,
     val placesOn: Boolean = false,
     val welcomed: Boolean = true,
+    val kmPerDay: Double? = null,
 )
 
 private fun withoutPaths(trips: List<Trip>, summaries: List<TripSummary>): List<Trip> {
@@ -73,7 +76,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     ) { (fuel, records, items), (readings, summaries, trips), s, welcomed, day ->
         AppData(
             true, s.car, fuel, records, items, day, s.reviewed, OdometerEstimate.of(readings, summaries), readings,
-            s.tank, summaries, withoutPaths(trips, summaries), s.map, s.places, welcomed,
+            s.tank, summaries, withoutPaths(trips, summaries), s.map, s.places, welcomed, Forecast.kmPerDay(readings, summaries, System.currentTimeMillis()),
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppData())
 
@@ -116,6 +119,11 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setIntervalsReviewed() = repository.settings.setIntervalsReviewed()
 
+    val readInsights: StateFlow<Set<String>> = repository.settings.readInsights
+    fun setInsightsRead(keys: Set<String>, alive: Set<String>) = repository.settings.setInsightsRead(keys, alive)
+    suspend fun roads(tripIds: List<Long>) = drive.roads(tripIds)
+
+    val open = MutableStateFlow<Open?>(null)
     val message = MutableStateFlow<String?>(null)
     val pendingImport = MutableStateFlow<Snapshot?>(null)
 

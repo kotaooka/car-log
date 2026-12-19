@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import io.github.kotaooka.carlog.domain.CostSummary
 import io.github.kotaooka.carlog.domain.FuelEconomy
 import io.github.kotaooka.carlog.domain.FuelSegment
+import io.github.kotaooka.carlog.domain.Insight
 import io.github.kotaooka.carlog.domain.MonthCost
 import io.github.kotaooka.carlog.domain.TripStats
 import io.github.kotaooka.carlog.ui.AppData
@@ -72,6 +73,9 @@ import io.github.kotaooka.carlog.ui.Fmt
 import io.github.kotaooka.carlog.ui.StopEasing
 import io.github.kotaooka.carlog.ui.components.FormPage
 import io.github.kotaooka.carlog.ui.dateText
+import io.github.kotaooka.carlog.ui.home.Glyph
+import io.github.kotaooka.carlog.ui.home.iconOf
+import io.github.kotaooka.carlog.ui.home.insights
 import io.github.kotaooka.carlog.ui.theme.CarTheme
 import io.github.kotaooka.carlog.ui.theme.numStyle
 import io.github.kotaooka.carlog.ui.theme.textStyle
@@ -93,8 +97,12 @@ fun ChartsScreen(data: AppData, onBack: () -> Unit) {
     val average = remember(data.fuel) { FuelEconomy.averageKmPerL(data.fuel) }
     val costs = remember(data.fuel, data.records, end) { CostSummary.monthly(data.fuel, data.records, end) }
     val driven = remember(data.summaries, end) { TripStats.monthlyKm(data.summaries, end, ZoneId.systemDefault()) }
+    val found = remember(data) { insights(data) }
     FormPage("グラフ", onBack, close = false) {
         Text("直近の 12 か月。グラフを押すと、その月の値が出ます", style = textStyle(13), color = CarTheme.colors.sub, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+        if (found.isNotEmpty()) {
+            Section("気づき") { found.forEach { Found(it) } }
+        }
         Section("燃費") {
             if (segments.size < 2) Empty("満タンの給油を 3 回記録すると、燃費の移り変わりが出ます") else Economy(segments, average, start, data.today)
         }
@@ -113,6 +121,18 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
     Column(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
         Text(title, style = textStyle(16, FontWeight.Bold), color = c.ink, modifier = Modifier.semantics { heading() })
         content()
+    }
+}
+
+@Composable
+private fun Found(insight: Insight) {
+    val c = CarTheme.colors
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp).semantics(mergeDescendants = true) { }) {
+        Glyph(iconOf(insight.kind), 22.dp, c.accent)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(insight.title, style = textStyle(15, FontWeight.Bold), color = c.ink)
+            Text(insight.detail, style = textStyle(13, line = 1.6f), color = c.sub, modifier = Modifier.padding(top = 2.dp))
+        }
     }
 }
 

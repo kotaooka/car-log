@@ -41,4 +41,17 @@ class TripStatsTest {
         val m = TripStats.monthlyKm(trips, YearMonth.of(2026, 12), tokyo, 2)
         assertEquals(listOf(YearMonth.of(2026, 11) to 0.0, YearMonth.of(2026, 12) to 59.3), m.map { it.first to Math.round(it.second * 10) / 10.0 })
     }
+
+    @Test
+    fun `年のまとめは距離と回数と日数と一番長い走行を出す`() {
+        val all = trips + trip("2027-01-02T09:00", 60, 50.0)
+        val r = TripStats.review(all, 2026, tokyo)
+        assertEquals(59_300.0, r.total.meters, 0.001)
+        assertEquals(4, r.total.count)
+        assertEquals(3, r.days)
+        assertEquals(23_400.0, r.longest!!.meters, 0.0)
+        assertEquals(50_000.0, TripStats.review(all, null, tokyo).longest!!.meters, 0.0)
+        assertEquals(null, TripStats.review(all, 2025, tokyo).longest)
+        assertEquals(listOf(2027, 2026), TripStats.years(all, tokyo))
+    }
 }

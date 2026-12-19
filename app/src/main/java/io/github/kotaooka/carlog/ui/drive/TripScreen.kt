@@ -24,8 +24,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +48,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kotaooka.carlog.R
 import io.github.kotaooka.carlog.data.drive.Spot
@@ -68,21 +65,13 @@ import io.github.kotaooka.carlog.ui.dayText
 import io.github.kotaooka.carlog.ui.home.Glyph
 import io.github.kotaooka.carlog.ui.kmText
 import io.github.kotaooka.carlog.ui.map.MAP_CREDIT
+import io.github.kotaooka.carlog.ui.map.RouteMap
 import io.github.kotaooka.carlog.ui.map.mapStyle
-import io.github.kotaooka.carlog.ui.map.rememberMapView
 import io.github.kotaooka.carlog.ui.minutesText
 import io.github.kotaooka.carlog.ui.theme.CarTheme
 import io.github.kotaooka.carlog.ui.theme.numStyle
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import kotlinx.coroutines.flow.Flow
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.camera.CameraUpdateFactory
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapView
-import org.maplibre.android.maps.Style
-import kotlin.math.atan
-import kotlin.math.exp
 
 @Composable
 fun TripScreen(data: AppData, trip: Trip, path: Flow<List<Fix>>, onName: (Spot, String) -> Unit, onDelete: () -> Unit, onBack: () -> Unit) {
@@ -98,7 +87,7 @@ fun TripScreen(data: AppData, trip: Trip, path: Flow<List<Fix>>, onName: (Spot, 
         val h = maxHeight.value
         if (points.isNotEmpty() && bottomPx > 0) {
             val frame = Frame(48f, 120f, w - 48f, maxOf(240f, h - bottomPx / d - 40f))
-            if (data.mapOn) RouteMap(points, frame, w, h) else RoutePlain(points, frame)
+            if (data.mapOn) RouteMap(remember(c, points) { mapStyle(c, points) }, points, frame, w, h, "通った道の地図") else RoutePlain(points, frame)
         }
         Row(Modifier.statusBarsPadding().padding(16.dp).fillMaxWidth()) {
             RoundButton("戻る", onBack) { Glyph(R.drawable.ic_back) }
@@ -207,50 +196,5 @@ private fun RoutePlain(points: List<GeoPoint>, frame: Frame) {
         drawCircle(c.accent, 6.dp.toPx(), start, style = Stroke(4.dp.toPx()))
         drawCircle(c.surface, 9.dp.toPx(), end)
         drawCircle(c.ink, 6.5.dp.toPx(), end)
-    }
-}
-
-@Composable
-private fun RouteMap(points: List<GeoPoint>, frame: Frame, width: Float, height: Float) {
-    val c = CarTheme.colors
-    val d = LocalDensity.current.density
-    val view = rememberMapView(interactive = true)
-    val style = remember(c, points) { mapStyle(c, points) }
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    DisposableEffect(view) {
-        val fail = MapView.OnDidFailLoadingMapListener { failed = true }
-        val done = MapView.OnDidFinishRenderingMapListener { if (it) failed = false }
-        view.addOnDidFailLoadingMapListener(fail)
-        view.addOnDidFinishRenderingMapListener(done)
-        view.getMapAsync { map = it }
-        onDispose {
-            view.removeOnDidFailLoadingMapListener(fail)
-            view.removeOnDidFinishRenderingMapListener(done)
-        }
-    }
-    LaunchedEffect(map, style) { map?.setStyle(Style.Builder().fromJson(style)) }
-    LaunchedEffect(map, frame) {
-        val flat = MapFit.fit(points, frame, 0.0, 16.5)
-        map?.moveCamera(
-            CameraUpdateFactory.newCameraPosition(
-                CameraPosition.Builder()
-                    .target(LatLng(Math.toDegrees(2 * atan(exp(Math.PI * (1 - 2 * flat.centerY))) - Math.PI / 2), flat.centerX * 360 - 180))
-                    .zoom(flat.zoom).bearing(0.0).tilt(0.0)
-                    .padding(
-                        maxOf(0.0, (2 * frame.centerX - width) * d.toDouble()), maxOf(0.0, (2 * frame.centerY - height) * d.toDouble()),
-                        maxOf(0.0, (width - 2 * frame.centerX) * d.toDouble()), maxOf(0.0, (height - 2 * frame.centerY) * d.toDouble()),
-                    ).build(),
-            ),
-        )
-    }
-    Box(Modifier.fillMaxSize()) {
-        AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = "通った道の地図" })
-        if (failed) {
-            Text(
-                "通信できないため、地図を出せません", style = textStyle(13), color = c.ink,
-                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 76.dp).clip(CircleShape).background(c.surface).padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
     }
 }
