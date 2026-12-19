@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>car-log：走行・給油・整備を手間なく残す Android アプリ</title>
+<meta name="description" content="車の Bluetooth とつながると走行を記録し、レシートを撮ると給油を記録する Android アプリ。次の整備の時期も数えます。無料・オープンソース。">
+<link rel="canonical" href="https://kotaooka.github.io/car-log/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="car-log">
+<meta property="og:title" content="car-log：走行・給油・整備を手間なく残す Android アプリ">
+<meta property="og:description" content="車の Bluetooth とつながると走行を記録し、レシートを撮ると給油を記録する Android アプリ。次の整備の時期も数えます。">
+<meta property="og:url" content="https://kotaooka.github.io/car-log/">
+<meta property="og:image" content="https://kotaooka.github.io/car-log/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="青い車と「乗れば残り、撮れば記録になる」の見出し">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<script>
+try { var t = localStorage.getItem("car-log-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+document.documentElement.classList.add("js");
+</script>
+<link rel="preload" href="fonts/mplus1p-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#fuel">車の場面を飛ばす</a>
+<header class="bar">
+<a class="brand" href="./"><img src="img/icon.svg" width="36" height="36" alt="">car-log</a>
+<nav aria-label="ページ内">
+<a href="#fuel">できること</a>
+<a href="#privacy">送信するもの</a>
+<a href="#start">使い始める</a>
+</nav>
+<button class="theme" type="button" id="theme"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2v14a7 7 0 0 1 0-14z"/></svg><span id="theme-name">端末に合わせる</span></button>
+</header>
+
+<main>
+<section class="stage" id="stage" aria-label="車と走行の記録">
+<div class="pin">
+<div class="ground" aria-hidden="true"><canvas id="map"></canvas></div>
+<div class="haze" aria-hidden="true"></div>
+<div class="car" id="car" aria-hidden="true">
+<picture><source media="(prefers-color-scheme: dark)" srcset="img/d/hero.webp"><img src="img/l/hero.webp" width="1100" height="1100" alt="" fetchpriority="high"></picture>
+<canvas id="shot" width="1100" height="1100"></canvas>
+</div>
+<div class="hero" id="hero">
+<h1>乗れば残り、<br>撮れば記録になる</h1>
+<p class="lead">car-log は、車 1 台の走行・給油・整備を手間なく残す Android アプリです。</p>
+<p class="actions"><a class="button" href="https://github.com/kotaooka/car-log/releases/latest">APK をダウンロード</a><a class="plain" href="#start">使い始める手順</a></p>
+<p class="note">Android 9 以降、無料、広告なし</p>
+</div>
+<fieldset class="paints" id="paints">
+<legend>車の色<span id="paint-name">ブルー</span></legend>
+</fieldset>
+<div class="trip" id="trip">
+<p class="odo"><b id="odo">48,671.1</b> km<span>総走行距離</span></p>
+<ol class="steps" id="steps">
+<li><h2>車とつながると、<br>記録が始まる</h2><p>車の Bluetooth を 1 回登録すれば、アプリを開かなくても走行を記録します。</p></li>
+<li><h2>距離も道も、<br>そのまま残る</h2><p>走った分だけ総走行距離も進みます。出発地と到着地は町名で出ます。</p></li>
+<li><h2>降りると終わり、<br>停めた場所も残る</h2><p>Bluetooth が切れると記録を終えます。駐車位置は地図アプリで開けます。</p></li>
+</ol>
+</div>
+</div>
+</section>
+
+<section class="fuel wrap" id="fuel">
+<div class="words">
+<h2>レシートを撮れば、給油の記録ができる</h2>
+<p>日付・給油量・単価・金額を読み取って、入力欄に入れます。読み取りは端末の中で行い、写真はどこにも送りません。</p>
+<p>給油量 × 単価が金額と合わないときや、読み取りに自信が無いときは、その欄に印を付けます。満タンで入れると燃費が出ます。</p>
+</div>
+<div class="scan">
+<div class="receipt" role="img" aria-label="架空の給油レシート。2026年12月18日、レギュラー 34.60 L、単価 163.0 円、合計 5,640 円">
+<div aria-hidden="true">
+<p class="shop">みほん石油 見本通り店</p>
+<p><mark>2026年12月18日 18:42</mark></p>
+<p>伝票No. 004512　レーン 3</p>
+<hr>
+<p>レギュラー</p>
+<p class="row"><span>数量</span><mark>34.60 L</mark></p>
+<p class="row"><span>単価</span><mark>@163.0</mark></p>
+<p class="row"><span>金額</span><span>¥5,640</span></p>
+<hr>
+<p class="row sum"><span>合計</span><mark>¥5,640</mark></p>
+</div>
+</div>
+<dl class="read">
+<div><dt>日付</dt><dd>2026年12月18日</dd></div>
+<div><dt>給油量</dt><dd><b>34.6</b> L</dd></div>
+<div><dt>単価</dt><dd><b>163</b> 円/L</dd></div>
+<div><dt>金額</dt><dd><b>5,640</b> 円</dd></div>
+<div class="result"><dt>今回の燃費</dt><dd><b>12.7</b> km/L</dd></div>
+</dl>
+</div>
+</section>
+
+<section class="care" id="care">
+<div class="wrap">
+<div class="words">
+<h2>整備の時期を、車の上で見る</h2>
+<p>部位を押すと、次の時期までの残りが出ます。「何 km ごと」と「何か月ごと」の早く来る方で数え、最近の走り方から「1月中旬ごろ」のように見込みます。</p>
+<p>時期が近づくと通知します。</p>
+</div>
+<div class="bay">
+<div class="top"><canvas id="top" width="520" height="1079" role="img" aria-label="真上から見た車"></canvas>
+<div class="marks" id="marks">
+<button type="button" data-part="engine" style="--x:50%;--y:17%" aria-pressed="true"><span>エンジンオイル</span></button>
+<button type="button" data-part="battery" style="--x:66%;--y:25%" aria-pressed="false"><span>バッテリー</span></button>
+<button type="button" data-part="wiper" style="--x:36%;--y:36%" aria-pressed="false"><span>ワイパーブレード</span></button>
+<button type="button" data-part="cabin" style="--x:60%;--y:47%" aria-pressed="false"><span>エアコンフィルター</span></button>
+<button type="button" data-part="tire" style="--x:17%;--y:24%" aria-pressed="false"><span>タイヤ</span></button>
+</div>
+</div>
+<div class="detail">
+<canvas id="part" width="760" height="760" aria-hidden="true"></canvas>
+<div aria-live="polite"><h3 id="part-name">エンジンオイル</h3><p class="left" id="part-left">あと 6か月</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="screens wrap" aria-labelledby="screens-title">
+<h2 id="screens-title">たまった記録を見返す</h2>
+<div class="phones" tabindex="0" role="group" aria-label="アプリの画面">
+<figure><img class="only-l" src="img/l/charts.webp" width="540" height="1200" loading="lazy" alt="燃費の折れ線と、月ごとの走行距離の棒グラフ"><img class="only-d" src="img/d/charts.webp" width="540" height="1200" loading="lazy" alt="燃費の折れ線と、月ごとの走行距離の棒グラフ"><figcaption><b>燃費と費用の移り変わり</b>直近 12 か月。落ち込んだときは「気づき」で知らせます</figcaption></figure>
+<figure><img class="only-l" src="img/l/roads.webp" width="540" height="1200" loading="lazy" alt="これまでに走った道を重ねた地図"><img class="only-d" src="img/d/roads.webp" width="540" height="1200" loading="lazy" alt="これまでに走った道を重ねた地図"><figcaption><b>これまでに走った道</b>1 枚の地図に重ね、年ごとの距離も出します</figcaption></figure>
+<figure><img class="only-l" src="img/l/drive.webp" width="540" height="1200" loading="lazy" alt="1 回の走行の道と、走行の一覧"><img class="only-d" src="img/d/drive.webp" width="540" height="1200" loading="lazy" alt="1 回の走行の道と、走行の一覧"><figcaption><b>1 回ごとの走行</b>時刻・距離・道。「家」などの名前も付けられます</figcaption></figure>
+</div>
+<p class="note">画面はエミュレーターに架空の記録を入れて撮ったものです。</p>
+<ul class="more">
+<li><b>ホーム画面のウィジェット</b>総走行距離と次の整備を、アプリを開かずに見られます</li>
+<li><b>アイコンの長押し</b>給油を撮る・整備を記録・駐車位置をすぐ開けます</li>
+<li><b>写真の共有</b>ほかのアプリから送ったレシートの写真も読み取ります</li>
+<li><b>走れる距離</b>タンクの容量を入れると、燃費から推定します</li>
+<li><b>書き出しと読み込み</b>全部の記録をファイルに残し、機種変更先へ移せます</li>
+<li><b>Bluetooth の無い車</b>走行の一覧から、手で記録を始められます</li>
+</ul>
+</section>
+
+<section class="privacy" id="privacy">
+<div class="wrap">
+<div class="words">
+<h2>記録は端末の中に。通信するのは次のときだけ</h2>
+<p>会員登録はありません。給油・整備・通った道の内容を、開発者が受け取ることもありません。</p>
+</div>
+<div>
+<dl>
+<div><dt>地図を出すとき</dt><dd>表示する範囲の地図の番号を OpenFreeMap に送ります。設定で切れます</dd></div>
+<div><dt>地名を出すとき</dt><dd>出発地と到着地の位置を、端末の地名検索（多くは Google）に送ります。設定で切れます</dd></div>
+<div><dt>写真を読み取るとき</dt><dd>機種や処理時間などの利用情報を、読み取りの部品（ML Kit）が Google に送ります。写真と読み取った内容は送りません</dd></div>
+<div><dt>駐車位置を地図アプリで開くとき</dt><dd>その場所を、端末の地図アプリに渡します</dd></div>
+</dl>
+<p class="note">端末の Google バックアップが有効なら、給油や整備の記録はそこにも入ります。通った道と場所は入れません。</p>
+</div>
+</div>
+</section>
+
+<section class="start wrap" id="start">
+<div class="words">
+<h2>使い始める</h2>
+<p>Google Play では配っていません。GitHub から APK を入れます。</p>
+<p><a class="button" href="https://github.com/kotaooka/car-log/releases/latest">APK をダウンロード</a></p>
+</div>
+<ol>
+<li><b>APK を開く</b>「提供元不明のアプリ」の許可を求められたら、ダウンロードに使ったブラウザに許可します</li>
+<li><b>車のことを入れる</b>今の総走行距離とタンクの容量。どちらも後から変えられます</li>
+<li><b>車の Bluetooth を選ぶ</b>走行の自動記録には、位置情報の「常に許可」が要ります。測るのは車とつながっている間だけです</li>
+<li><b>整備の間隔を直す</b>最初の値はガソリン車の一般的な目安です。取扱説明書に合わせてください</li>
+</ol>
+</section>
+</main>
+
+<footer class="wrap">
+<p><a href="https://github.com/kotaooka/car-log">GitHub リポジトリ</a><a href="https://github.com/kotaooka/car-log/issues">不具合の報告</a><span>v{{VERSION}}</span></p>
+<p class="note">アプリは MIT ライセンスです。車の絵は MMC Works の「<a href="https://sketchfab.com/3d-models/820a13c4831c41959ce75e6c2014e882">Generic Sport Coupé Car</a>」（<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>）の塗装・ガラス・照明などを変え、画像に描き出したものです。実在の車種ではありません。画面の地図は <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>、OpenMapTiles、OpenFreeMap。書体は M PLUS 1p と Overpass（SIL Open Font License 1.1：<a href="fonts/mplus1p-OFL.txt">M PLUS 1p</a>、<a href="fonts/overpass-OFL.txt">Overpass</a>）。</p>
+</footer>
+<script src="main.js" defer></script>
+</body>
+</html>

@@ -10,6 +10,7 @@
 
 <p>
 <a href="https://github.com/kotaooka/car-log/releases/latest"><b>ダウンロード（APK）</b></a> ·
+<a href="https://kotaooka.github.io/car-log/"><b>紹介ページ</b></a> ·
 <a href="#できること"><b>できること</b></a> ·
 <a href="#使い始める"><b>使い始める</b></a> ·
 <a href="#外部への送信"><b>外部への送信</b></a>
@@ -103,6 +104,7 @@ adb install -r (Get-ChildItem .\release\*.apk | Select-Object -First 1).FullName
 - Kotlin・Jetpack Compose・Room・WorkManager・CameraX・ML Kit・MapLibre Native。仕様は [SPEC.md](SPEC.md)、実装計画は [docs/plans/](docs/plans/)、デザインは [design/](design/)
 - テスト：`./gradlew test`
 - debug 版はアプリ名が「car-log 試作」で、Release の版とは別のアプリとして並べて入ります（データも別）
+- 紹介ページは `site/`。main に入ると GitHub Actions が GitHub Pages に出します。車の絵と書体は `python site/build.py` がアプリの素材から作ります（Pillow・fonttools・brotli が要ります。文言を変えたら書体を作り直します）
 - `version.properties` の版番号を上げた PR を main にマージすると、GitHub Actions が署名済み APK を Release に付けます
 
 ## ライセンス
