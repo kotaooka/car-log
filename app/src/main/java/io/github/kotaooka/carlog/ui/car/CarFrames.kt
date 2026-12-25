@@ -26,22 +26,12 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class CarShots(val base: IntArray, val glow: IntArray)
 
-val CAR_TURN = CarShots(
-    intArrayOf(R.drawable.car_turn_00, R.drawable.car_turn_01, R.drawable.car_turn_02, R.drawable.car_turn_03, R.drawable.car_turn_04, R.drawable.car_turn_05, R.drawable.car_turn_06, R.drawable.car_turn_07, R.drawable.car_turn_08, R.drawable.car_turn_09, R.drawable.car_turn_10, R.drawable.car_turn_11, R.drawable.car_turn_12, R.drawable.car_turn_13, R.drawable.car_turn_14, R.drawable.car_turn_15, R.drawable.car_turn_16, R.drawable.car_turn_17, R.drawable.car_turn_18, R.drawable.car_turn_19, R.drawable.car_turn_20, R.drawable.car_turn_21, R.drawable.car_turn_22, R.drawable.car_turn_23),
-    intArrayOf(R.drawable.glow_car_turn_00, R.drawable.glow_car_turn_01, R.drawable.glow_car_turn_02, R.drawable.glow_car_turn_03, R.drawable.glow_car_turn_04, R.drawable.glow_car_turn_05, R.drawable.glow_car_turn_06, R.drawable.glow_car_turn_07, R.drawable.glow_car_turn_08, R.drawable.glow_car_turn_09, R.drawable.glow_car_turn_10, R.drawable.glow_car_turn_11, R.drawable.glow_car_turn_12, R.drawable.glow_car_turn_13, R.drawable.glow_car_turn_14, R.drawable.glow_car_turn_15, R.drawable.glow_car_turn_16, R.drawable.glow_car_turn_17, R.drawable.glow_car_turn_18, R.drawable.glow_car_turn_19, R.drawable.glow_car_turn_20, R.drawable.glow_car_turn_21, R.drawable.glow_car_turn_22, R.drawable.glow_car_turn_23),
-)
 val ENGINE_OPEN = CarShots(
     intArrayOf(R.drawable.part_engine_0, R.drawable.part_engine_1, R.drawable.part_engine_2, R.drawable.part_engine_3, R.drawable.part_engine_4, R.drawable.part_engine_5, R.drawable.part_engine_6, R.drawable.part_engine_7, R.drawable.part_engine_8, R.drawable.part_engine_9),
     intArrayOf(R.drawable.glow_part_engine_0, R.drawable.glow_part_engine_1, R.drawable.glow_part_engine_2, R.drawable.glow_part_engine_3, R.drawable.glow_part_engine_4, R.drawable.glow_part_engine_5, R.drawable.glow_part_engine_6, R.drawable.glow_part_engine_7, R.drawable.glow_part_engine_8, R.drawable.glow_part_engine_9),
 )
 val CAR_TOP = CarShots(intArrayOf(R.drawable.car_top), intArrayOf(R.drawable.glow_car_top))
 val CAR_FIRST = CarShots(intArrayOf(R.drawable.car_turn_00), intArrayOf(R.drawable.glow_car_turn_00))
-
-const val CAR_FRAME_M = 5.3f
-const val CAR_TARGET_M = 0.55f
-const val CAR_FROM_EL = 12f
-const val CAR_TO_EL = 90f
-const val CAR_NOSE = 142.0
 
 private const val WORKERS = 3
 private const val KEPT = 4
@@ -72,9 +62,8 @@ class Frames(private val shots: CarShots, private val paint: CarPaint, private v
 
     val count: Int get() = shots.base.size
 
-    fun loadNow(resources: Resources, index: Int, wait: Boolean) {
-        val ready = if (wait) recent(resources, shots, index, paint, dark) else Recent.get(Key(shots.base[index], paint, dark))
-        if (ready != null) loaded[index] = ready
+    fun loadNow() {
+        Recent.get(Key(shots.base[0], paint, dark))?.let { loaded[0] = it }
     }
 
     suspend fun loadAll(resources: Resources) = coroutineScope {
@@ -125,13 +114,21 @@ fun firstCar(resources: Resources, paint: CarPaint, dark: Boolean): ImageBitmap 
 suspend fun loadCar(resources: Resources, paint: CarPaint, dark: Boolean): ImageBitmap = withContext(Dispatchers.Default) { firstCar(resources, paint, dark) }
 
 @Composable
-fun rememberFrames(shots: CarShots, first: Int = 0, wait: Boolean = false, next: List<CarShots> = emptyList(), paint: CarPaint = LocalCarPaint.current): Frames {
+private fun dark() = LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+@Composable
+fun rememberFrames(shots: CarShots, paint: CarPaint = LocalCarPaint.current): Frames {
     val resources = LocalResources.current
-    val dark = LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    val frames = remember(shots, paint, dark) { Frames(shots, paint, dark).also { it.loadNow(resources, first, wait) } }
-    LaunchedEffect(frames) {
-        frames.loadAll(resources)
-        withContext(Dispatchers.Default) { next.forEach { recent(resources, it, 0, paint, dark) } }
-    }
+    val dark = dark()
+    val frames = remember(shots, paint, dark) { Frames(shots, paint, dark).also { it.loadNow() } }
+    LaunchedEffect(frames) { frames.loadAll(resources) }
     return frames
+}
+
+@Composable
+fun WarmFrames(next: List<CarShots>) {
+    val resources = LocalResources.current
+    val dark = dark()
+    val paint = LocalCarPaint.current
+    LaunchedEffect(next, paint, dark) { withContext(Dispatchers.Default) { next.forEach { recent(resources, it, 0, paint, dark) } } }
 }

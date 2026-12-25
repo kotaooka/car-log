@@ -82,6 +82,7 @@ class SettingsActions(
     val cancelImport: () -> Unit,
     val licenses: () -> Unit,
     val paint: () -> Unit,
+    val photo: () -> Unit,
     val tell: (String) -> Unit,
     val back: () -> Unit,
 )
@@ -110,6 +111,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
     FormPage("設定", actions.back, close = false) {
         Heading("車", Modifier)
         Group {
+            LinkLine(R.drawable.ic_photo, "車の写真", "ホームとウィジェットに出す写真", onClick = actions.photo)
             LinkLine(R.drawable.ic_paint, "車の色", LocalCarPaint.current.label, onClick = actions.paint)
             InputLine(
                 "車の名前", name,
@@ -167,7 +169,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
         }
         Text(
             "給油・整備・通った道の内容は外へ送りません。外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）だけです。駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。" +
-                "端末の Google バックアップが有効なら、通った道と場所を除く記録がバックアップに入ります。",
+                "端末の Google バックアップが有効なら、通った道・場所・車の写真を除く記録がバックアップに入ります。",
             style = textStyle(13, line = 1.65f), color = c.sub, modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
         )
     }

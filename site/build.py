@@ -12,11 +12,13 @@ RES = ROOT / "app/src/main/res"
 OUT = ROOT / "site"
 FRAMES = 18
 BLUE = {"l": (0.03, 0.31, 0.8), "d": (0.0, 0.27, 0.72)}
+TURN = ROOT / "design/car/turn"
 DIRS = {"l": RES / "drawable-nodpi", "d": RES / "drawable-night-nodpi"}
 
 
 def load(mode, name, size):
-    image = Image.open(DIRS[mode] / f"{name}.webp")
+    path = DIRS[mode] / f"{name}.webp"
+    image = Image.open(path if path.exists() else TURN / mode / f"{name}.webp")
     image = image.convert("RGB" if name.startswith("glow_") else "RGBA")
     w, h = image.size
     return image.resize((size, round(size * h / w)), Image.LANCZOS)

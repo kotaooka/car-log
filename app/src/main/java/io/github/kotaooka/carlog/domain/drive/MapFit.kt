@@ -1,7 +1,6 @@
 package io.github.kotaooka.carlog.domain.drive
 
 import kotlin.math.PI
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.log2
@@ -47,7 +46,6 @@ object Ground {
 }
 
 object MapFit {
-    private const val HEADING_M = 30.0
 
     fun fit(points: List<GeoPoint>, frame: Frame, bearing: Double, maxZoom: Double): FlatView {
         val origin = points.first()
@@ -78,14 +76,6 @@ object MapFit {
             screenX = frame.centerX,
             screenY = frame.centerY,
         )
-    }
-
-    fun heading(path: List<GeoPoint>): Double? {
-        val end = path.lastOrNull() ?: return null
-        val from = path.asReversed().firstOrNull { metersBetween(it.lat, it.lon, end.lat, end.lon) >= HEADING_M } ?: return null
-        val east = Math.toRadians(end.lon - from.lon) * cos(Math.toRadians(end.lat))
-        val north = Math.toRadians(end.lat - from.lat)
-        return (Math.toDegrees(atan2(east, north)) + 360) % 360
     }
 
     fun thin(path: List<GeoPoint>, limit: Int): List<GeoPoint> {

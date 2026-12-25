@@ -140,6 +140,18 @@ internal fun HomeTop(data: AppData, live: LiveTrip?, insight: Insight?, actions:
 }
 
 @Composable
+internal fun PhotoInvite(onClick: () -> Unit, tall: Boolean, modifier: Modifier) {
+    val c = CarTheme.colors
+    Column(
+        modifier.clip(RoundedCornerShape(22.dp)).border(1.dp, c.edge, RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        if (tall) Glyph(R.drawable.ic_photo, 28.dp, c.sub)
+        Text("自分の車の写真を入れる", style = textStyle(15, FontWeight.Bold), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = if (tall) 8.dp else 0.dp))
+    }
+}
+
+@Composable
 private fun HomeMenu(actions: HomeActions) {
     val c = CarTheme.colors
     var open by remember { mutableStateOf(false) }
@@ -167,11 +179,11 @@ private fun HomeMenu(actions: HomeActions) {
 }
 
 @Composable
-internal fun HomeFoot(data: AppData, nearest: Due?, hookX: Float?, actions: HomeActions, onParking: () -> Unit, modifier: Modifier) {
+internal fun HomeFoot(data: AppData, nearest: Due?, actions: HomeActions, onParking: () -> Unit, modifier: Modifier) {
     val c = CarTheme.colors
     val range = remember(data.tankLiters, data.fuel, data.odometer) { RangeEstimate.of(data.tankLiters, data.fuel, data.odometer?.km) }
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Reminder(nearest, hookX, actions)
+        Reminder(nearest, actions)
         Column(
             Modifier.padding(top = 10.dp)
                 .then(if (data.tankLiters == null) Modifier.clickable(onClickLabel = "設定を開く", onClick = actions.settings) else Modifier)
@@ -203,7 +215,7 @@ internal fun HomeFoot(data: AppData, nearest: Due?, hookX: Float?, actions: Home
 }
 
 @Composable
-private fun Reminder(nearest: Due?, hookX: Float?, actions: HomeActions) {
+private fun Reminder(nearest: Due?, actions: HomeActions) {
     val c = CarTheme.colors
     val warn = nearest?.warn == true
     val left = nearest?.let { remainingText(it) }?.let { (prefix, value) -> "$prefix $value".trim() }
@@ -211,12 +223,9 @@ private fun Reminder(nearest: Due?, hookX: Float?, actions: HomeActions) {
         .clickable(role = Role.Button, onClickLabel = "整備を見る") { if (nearest == null) actions.items() else actions.care(nearest.item.id) }
         .semantics(mergeDescendants = true) { if (warn) stateDescription = "まもなく" }
         .heightIn(min = 48.dp)
-    Row(if (hookX != null) go.width((hookX - 7f).dp) else go.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (hookX == null) Glyph(if (warn) R.drawable.ic_warn else R.drawable.ic_wrench, 24.dp, if (warn) c.warn else c.sub)
-        Row(
-            Modifier.weight(1f).padding(start = if (hookX == null) 10.dp else 0.dp, end = if (hookX == null) 0.dp else 10.dp),
-            horizontalArrangement = if (hookX != null) Arrangement.End else Arrangement.Start,
-        ) {
+    Row(go.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Glyph(if (warn) R.drawable.ic_warn else R.drawable.ic_wrench, 24.dp, if (warn) c.warn else c.sub)
+        Row(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(
                 nearest?.item?.name ?: "整備の前回を入れると、時期を出します", Modifier.weight(1f, fill = false).alignByBaseline(),
                 style = textStyle(15, FontWeight.Bold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -224,7 +233,6 @@ private fun Reminder(nearest: Due?, hookX: Float?, actions: HomeActions) {
             )
             if (left != null) Text(left, Modifier.alignByBaseline().padding(start = 6.dp), style = textStyle(15), color = c.ink, maxLines = 1)
         }
-        if (hookX != null) Glyph(R.drawable.ic_warn, 26.dp, c.warn)
     }
 }
 
