@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>car-log 実車の写真のホーム</title>
+<style>
+@font-face{font-family:P;font-weight:500;src:url(../../app/src/main/res/font/mplus1p_medium.ttf)}
+@font-face{font-family:P;font-weight:700;src:url(../../app/src/main/res/font/mplus1p_bold.ttf)}
+@font-face{font-family:N;font-weight:100 900;src:url(../../app/src/main/res/font/overpass.ttf)}
+:root{--bg:#F0F4F7;--ink:#101820;--sub:#4A5866;--surface:#fff;--edge:#CBD5DE;--track:#D3DCE4;--land:#E3E9EE;--road:#fff;--accent:#B4162B;--on:#fff;--fill:#B4162B}
+[data-t=dark]{--bg:#0B1017;--ink:#EDF2F7;--sub:#A3B1BF;--surface:#17202A;--edge:#35424F;--track:#2B3743;--land:#121A23;--road:#26323E;--accent:#FF736E;--on:#34040A;--fill:#FF736E}
+*{box-sizing:border-box;margin:0}body{width:412px;height:915px;overflow:hidden;position:relative;background:var(--bg);color:var(--ink);font:500 14px/1.4 P}
+svg{width:100%;height:100%;display:block}.n{font-family:N;font-weight:600;letter-spacing:-.01em}
+.bar{position:absolute;left:20px;right:20px;top:12px;font:500 13px N;display:flex;justify-content:space-between}
+.top{position:absolute;left:20px;right:16px;top:48px}.row{display:flex;align-items:center;justify-content:space-between}.name{font-weight:700;font-size:18px}
+.rb{width:48px;height:48px;border-radius:50%;background:var(--surface);border:1px solid var(--edge);padding:12px}
+.odo{font-size:54px;line-height:1}.u{font-size:20px;margin:0 8px}.s{color:var(--sub);font-size:13px}.eco{color:var(--sub);margin-top:6px}.eco b{font:600 20px N;color:var(--ink);margin:0 4px}
+.foot{position:absolute;left:20px;right:20px;top:512px}.due{display:flex;align-items:center;gap:10px;height:48px;font-size:15px}.due i{width:24px;height:24px;color:var(--sub)}.due b{margin-right:6px}
+.range b{font-size:30px}.m{height:4px;border-radius:4px;background:var(--track);margin-top:6px}.m i{display:block;height:4px;border-radius:4px;width:78%;background:var(--accent)}
+.acts{display:flex;margin-top:20px}.act{flex:1;text-align:center;font-weight:700}.act i{display:block;width:60px;height:60px;border-radius:50%;margin:0 auto 7px;padding:16px;background:var(--surface);border:1px solid var(--edge)}
+.act.on i{background:var(--fill);color:var(--on);border:0;box-shadow:0 6px 14px color-mix(in srgb,var(--fill) 35%,transparent)}
+.panel{position:absolute;left:0;right:0;top:773px;bottom:0;background:var(--surface);border-radius:26px 26px 0 0;box-shadow:0 -4px 20px #0002;padding:26px 20px}.panel:before{content:"";position:absolute;left:184px;top:11px;width:44px;height:4px;border-radius:4px;background:var(--track)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two b{display:block}.two .n{font-size:28px}.two small{font:600 16px N;margin-left:4px}
+.ph,.map,.cut,.veil{position:absolute}
+.a .ph{left:0;top:196px;width:412px;height:318px;object-fit:cover;object-position:38% 50%;-webkit-mask:linear-gradient(transparent,#000 27%,#000 74%,transparent)}
+.a .veil{display:none}
+.b .land{position:absolute;left:0;right:0;top:0;height:640px;background:var(--land);perspective:620px;overflow:hidden}.b .map{left:-500px;top:-160px;width:1412px;height:1200px;transform:rotateX(56deg) rotateZ(-28deg)}
+.b .veil{inset:0;background:linear-gradient(var(--bg) 185px,color-mix(in srgb,var(--bg) 40%,transparent) 270px,transparent 330px,transparent 430px,color-mix(in srgb,var(--bg) 55%,transparent) 500px,var(--bg) 560px)}
+.b .cut{left:31px;width:350px;bottom:404px;filter:saturate(.96)}.b .sh{position:absolute;left:28px;top:470px;width:356px;height:52px;border-radius:50%;background:radial-gradient(#0009,#0005 45%,transparent 70%);filter:blur(5px)}
+.c .ph{left:20px;top:222px;width:372px;height:236px;object-fit:cover;object-position:40% 70%;border-radius:22px}
+.c .foot{top:478px}.c .cap{position:absolute;left:36px;top:420px}
+</style></head><body>
+<script src="icons.js"></script>
+<script>
+const q=new URLSearchParams(location.search),v=q.get("v"),I=n=>`<i>${ICONS[n]}</i>`;document.documentElement.dataset.t=q.get("t");document.body.className=v;
+const roads=[...Array(13)].map((_,i)=>`<path d="M${i*118} 0V1200M0 ${i*104}H1412" stroke="var(--road)" stroke-width="${i%4==1?26:9}"/>`).join("");
+const scene={a:`<img class="ph" src="photo.webp"><div class="veil"></div>`,b:`<div class="land"><svg class="map" viewBox="0 0 1412 1200">${roads}</svg></div><div class="veil"></div><div class="sh"></div><img class="cut" src="${q.get("raw")?"cut-raw":"cut"}.webp">`,c:`<img class="ph" src="photo.webp">`}[v];
+document.body.innerHTML=scene+`<div class="bar"><span>9:30</span></div><div class="top"><div class="row"><span class="name">マイカー</span><span class="rb">${ICONS.menu}</span></div>
+<div><span class="n odo">48,678</span><span class="n u">km</span><span class="s">総走行距離</span></div><div class="eco">燃費<b>12.7</b>km/L　平均より 0.3 低い</div></div>
+<div class="foot"><div class="due">${I("wrench")}<span><b>車検</b>あと 42日</span></div><div class="range"><b class="n">648</b> <span class="n" style="font-size:16px">km</span>　<span class="s">走れる距離（推定）</span><div class="m"><i></i></div></div>
+<div class="acts"><div class="act on">${I("fuel_camera")}給油を撮る</div><div class="act">${I("wrench")}整備を見る</div><div class="act">${I("parking")}駐車位置</div></div></div>
+<div class="panel"><div class="two"><div><b>今日の走行</b><span class="n">14.2</span><small>km</small><div class="s">3回、30分</div></div><div><b>今週の走行</b><span class="n">36.2</span><small>km</small><div class="s">5回、給油 5,640円</div></div></div></div>`;
+</script></body></html>
