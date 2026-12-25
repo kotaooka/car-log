@@ -41,7 +41,7 @@
 - **撮るだけの給油**：レシートを撮ると、日付・給油量・単価・金額を端末の中で読み取って入力欄に入れます。自信の無い欄や、給油量 × 単価と金額が合わない欄には印を付けます。端末にある写真からも、手入力でも記録できます
 - **総走行距離の推定**：最後に入れたメーターの値に、その後の走行を足して進めます。メーターは数字で入れるか、撮って読み取ります。撮影画面は 2 本の指か倍率のボタンで拡大できるので、離れた所からでも数字を大きく写せます
 - **燃費（満タン法）**：満タンから満タンまでの距離 ÷ その間の給油量の合計。途中までの給油も合計に含めます。平均燃費は総距離 ÷ 総給油量です。タンクの容量を入れると、走れる距離も推定します
-- **整備**：真上から見た車の部位を押すと、次の時期までの残りが出ます。項目ごとに「何 km ごと」「何か月ごと」を決めると、早く来る方で数えます。車検の満了日や、車の画面に出た次回を直接入れることもできます
+- **整備**：真上から見た車の部位を押すと、その部品の絵と、次の時期までの残りが出ます。項目ごとに「何 km ごと」「何か月ごと」を決めると、早く来る方で数えます。車検の満了日や、車の画面に出た次回を直接入れることもできます
 - **時期の見込みとお知らせ**：最近の走り方から、距離で決まる整備の時期も「1月中旬ごろ」のように見込みます。日付で決まる整備は 7 日前と当日、距離で決まる整備は残り 500 km と次回の距離に着いたときに、朝 9 時ごろかアプリを開いたときに通知します
 - **気づき**：燃費の落ち込み、燃料の残り、もうすぐ来る整備、先月のまとめなどを、あるときだけホームに 1 件出します。全部はグラフの画面で見られます
 - **ウィジェットと近道**：総走行距離と次の整備を端末のホーム画面に出せます（「設定」→「ウィジェットを置く」）。アイコンの長押しから「給油を撮る」「整備を記録」「駐車位置」をすぐ開け、ほかのアプリの共有からレシートの写真を受け取れます
@@ -105,13 +105,14 @@ adb install -r (Get-ChildItem .\release\*.apk | Select-Object -First 1).FullName
 - Kotlin・Jetpack Compose・Room・WorkManager・CameraX・ML Kit・MapLibre Native。仕様は [SPEC.md](SPEC.md)、実装計画は [docs/plans/](docs/plans/)、デザインは [design/](design/)
 - テスト：`./gradlew test`
 - debug 版はアプリ名が「car-log 試作」で、Release の版とは別のアプリとして並べて入ります（データも別）
-- 紹介ページは `site/`。main に入ると GitHub Actions が GitHub Pages に出します。車の絵と書体は `python site/build.py` がアプリの素材と `design/car/turn/`（車が回る絵）から作ります（Pillow・fonttools・brotli が要ります。文言を変えたら書体を作り直します）
+- 紹介ページは `site/`。main に入ると GitHub Actions が GitHub Pages に出します。車の絵と書体は `python site/build.py` がアプリの素材と `design/car/`（車の絵）から作ります（Pillow・fonttools・brotli が要ります。文言を変えたら書体を作り直します）
 - `version.properties` の版番号を上げた PR を main にマージすると、GitHub Actions が署名済み APK を Release に付けます
 
 ## ライセンス
 
 - アプリ：MIT（[LICENSE](LICENSE)）
 - 画面の見本に写っている車の写真：TTTNIS「[Suzuki Swift Sport ZC33S](https://commons.wikimedia.org/wiki/File:Suzuki_Swift_Sport_ZC33S.jpg)」（CC0）。アプリには入っていません
-- 車の絵：MMC Works の「[Generic Sport Coupé Car](https://sketchfab.com/3d-models/820a13c4831c41959ce75e6c2014e882)」（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使い、塗装・ガラス・照明・地面の影を変え、ボンネットを開けた形とエンジンルームを足して、画像に描き出したものです。実在の車種ではありません
+- 「車の色」とウィジェットの車の絵：MMC Works の「[Generic Sport Coupé Car](https://sketchfab.com/3d-models/820a13c4831c41959ce75e6c2014e882)」（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使い、塗装・ガラス・照明・地面の影を変えて、画像に描き出したものです。実在の車種ではありません。紹介ページの車も同じで、ボンネットを開けた形とエンジンルームを足しています
+- 整備の画面の部品の絵：`design/care-parts/parts.py` で形から作り、Blender で描き出したものです
 - 地図：[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（ODbL）、[OpenMapTiles](https://openmaptiles.org/)、[OpenFreeMap](https://openfreemap.org/)。描画は [MapLibre Native](https://maplibre.org/)（BSD 2-Clause）
 - 書体：[M PLUS 1p](https://mplusfonts.github.io/) と [Overpass](https://overpassfont.org/)。どちらも SIL Open Font License 1.1。ライセンス文は `app/src/main/assets/licenses/` とアプリの「設定 → ライセンス」にあります

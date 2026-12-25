@@ -1,42 +1,20 @@
 package io.github.kotaooka.carlog.ui.car
 
-import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalResources
 import io.github.kotaooka.carlog.R
 import io.github.kotaooka.carlog.domain.CarPaint
 import io.github.kotaooka.carlog.domain.PaintMix
-import io.github.kotaooka.carlog.ui.theme.LocalCarPaint
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.nio.IntBuffer
-import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-class CarShots(val base: IntArray, val glow: IntArray)
-
-val ENGINE_OPEN = CarShots(
-    intArrayOf(R.drawable.part_engine_0, R.drawable.part_engine_1, R.drawable.part_engine_2, R.drawable.part_engine_3, R.drawable.part_engine_4, R.drawable.part_engine_5, R.drawable.part_engine_6, R.drawable.part_engine_7, R.drawable.part_engine_8, R.drawable.part_engine_9),
-    intArrayOf(R.drawable.glow_part_engine_0, R.drawable.glow_part_engine_1, R.drawable.glow_part_engine_2, R.drawable.glow_part_engine_3, R.drawable.glow_part_engine_4, R.drawable.glow_part_engine_5, R.drawable.glow_part_engine_6, R.drawable.glow_part_engine_7, R.drawable.glow_part_engine_8, R.drawable.glow_part_engine_9),
-)
-val CAR_TOP = CarShots(intArrayOf(R.drawable.car_top), intArrayOf(R.drawable.glow_car_top))
-val CAR_FIRST = CarShots(intArrayOf(R.drawable.car_turn_00), intArrayOf(R.drawable.glow_car_turn_00))
-
-private const val WORKERS = 3
 private const val KEPT = 4
 
-private data class Key(val id: Int, val paint: CarPaint, val dark: Boolean)
+private data class Key(val paint: CarPaint, val dark: Boolean)
 
 private object Recent {
     private val kept = LinkedHashMap<Key, ImageBitmap>(8, 0.75f, true)
@@ -48,35 +26,6 @@ private object Recent {
     fun put(key: Key, image: ImageBitmap) {
         kept[key] = image
         while (kept.size > KEPT) kept.remove(kept.keys.first())
-    }
-}
-
-@Stable
-class Frames(private val shots: CarShots, private val paint: CarPaint, private val dark: Boolean) {
-    private val loaded = mutableStateMapOf<Int, ImageBitmap>()
-
-    operator fun get(index: Int): ImageBitmap? {
-        val i = index.coerceIn(0, shots.base.lastIndex)
-        return loaded[i] ?: loaded.entries.minByOrNull { kotlin.math.abs(it.key - i) }?.value
-    }
-
-    val count: Int get() = shots.base.size
-
-    fun loadNow() {
-        Recent.get(Key(shots.base[0], paint, dark))?.let { loaded[0] = it }
-    }
-
-    suspend fun loadAll(resources: Resources) = coroutineScope {
-        val next = AtomicInteger(0)
-        repeat(WORKERS) {
-            launch {
-                while (true) {
-                    val i = next.getAndIncrement()
-                    if (i >= shots.base.size) break
-                    if (i !in loaded) loaded[i] = withContext(Dispatchers.Default) { if (i == 0) recent(resources, shots, 0, paint, dark) else paintCar(resources, shots, i, paint, dark) }
-                }
-            }
-        }
     }
 }
 
@@ -93,9 +42,9 @@ private fun pixels(resources: Resources, id: Int): Pair<Bitmap, IntArray> {
     return bitmap to out
 }
 
-private fun paintCar(resources: Resources, shots: CarShots, index: Int, paint: CarPaint, dark: Boolean): ImageBitmap {
-    val (bitmap, base) = pixels(resources, shots.base[index])
-    val (light, glow) = pixels(resources, shots.glow[index])
+private fun paintCar(resources: Resources, paint: CarPaint, dark: Boolean): ImageBitmap {
+    val (bitmap, base) = pixels(resources, R.drawable.car_turn_00)
+    val (light, glow) = pixels(resources, R.drawable.glow_car_turn_00)
     light.recycle()
     PaintMix.blend(base, glow, if (dark) paint.dark else paint.light)
     bitmap.copyPixelsFromBuffer(IntBuffer.wrap(base))
@@ -104,31 +53,9 @@ private fun paintCar(resources: Resources, shots: CarShots, index: Int, paint: C
     return image.asImageBitmap()
 }
 
-private fun recent(resources: Resources, shots: CarShots, index: Int, paint: CarPaint, dark: Boolean): ImageBitmap {
-    val key = Key(shots.base[index], paint, dark)
-    return Recent.get(key) ?: paintCar(resources, shots, index, paint, dark).also { Recent.put(key, it) }
+fun firstCar(resources: Resources, paint: CarPaint, dark: Boolean): ImageBitmap {
+    val key = Key(paint, dark)
+    return Recent.get(key) ?: paintCar(resources, paint, dark).also { Recent.put(key, it) }
 }
-
-fun firstCar(resources: Resources, paint: CarPaint, dark: Boolean): ImageBitmap = recent(resources, CAR_FIRST, 0, paint, dark)
 
 suspend fun loadCar(resources: Resources, paint: CarPaint, dark: Boolean): ImageBitmap = withContext(Dispatchers.Default) { firstCar(resources, paint, dark) }
-
-@Composable
-private fun dark() = LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-
-@Composable
-fun rememberFrames(shots: CarShots, paint: CarPaint = LocalCarPaint.current): Frames {
-    val resources = LocalResources.current
-    val dark = dark()
-    val frames = remember(shots, paint, dark) { Frames(shots, paint, dark).also { it.loadNow() } }
-    LaunchedEffect(frames) { frames.loadAll(resources) }
-    return frames
-}
-
-@Composable
-fun WarmFrames(next: List<CarShots>) {
-    val resources = LocalResources.current
-    val dark = dark()
-    val paint = LocalCarPaint.current
-    LaunchedEffect(next, paint, dark) { withContext(Dispatchers.Default) { next.forEach { recent(resources, it, 0, paint, dark) } } }
-}

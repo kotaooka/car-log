@@ -37,8 +37,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -92,11 +92,8 @@ import io.github.kotaooka.carlog.domain.drive.MapFit
 import io.github.kotaooka.carlog.domain.drive.Mercator
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.StopEasing
-import io.github.kotaooka.carlog.ui.car.CAR_TOP
 import io.github.kotaooka.carlog.ui.car.CarPicture
-import io.github.kotaooka.carlog.ui.car.ENGINE_OPEN
 import io.github.kotaooka.carlog.ui.car.PhotoFrame
-import io.github.kotaooka.carlog.ui.car.WarmFrames
 import io.github.kotaooka.carlog.ui.car.rememberCarPhoto
 import io.github.kotaooka.carlog.ui.clockText
 import io.github.kotaooka.carlog.ui.components.RoundButton
@@ -181,7 +178,6 @@ fun HomeScreen(data: AppData, photo: CarPhoto?, pathOf: (Long) -> Flow<List<io.g
     var mapState by remember { mutableStateOf(MapState.LOADING) }
     val picture by rememberCarPhoto(photo)
     val pictured by animateFloatAsState(if (picture == null) 0f else 1f, tween(260), label = "photo")
-    WarmFrames(AFTER_HOME)
 
     val trip = data.trips.firstOrNull { it.id == chosen } ?: data.trips.firstOrNull()
     val dueList = remember(data) { MaintenanceDue.sortForHome(dues(data)) }
@@ -410,8 +406,6 @@ fun HomeScreen(data: AppData, photo: CarPhoto?, pathOf: (Long) -> Flow<List<io.g
         }
     }
 }
-
-private val AFTER_HOME = listOf(CAR_TOP, ENGINE_OPEN)
 
 @Composable
 private fun TopVeil(progress: () -> Float) {

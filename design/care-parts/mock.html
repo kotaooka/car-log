@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>car-log 整備の画面の見本</title>
+<style>
+@font-face{font-family:P;font-weight:500;src:url(../../app/src/main/res/font/mplus1p_medium.ttf)}
+@font-face{font-family:P;font-weight:700;src:url(../../app/src/main/res/font/mplus1p_bold.ttf)}
+@font-face{font-family:N;font-weight:100 900;src:url(../../app/src/main/res/font/overpass.ttf)}
+:root{--bg:#F0F4F7;--ink:#101820;--sub:#4A5866;--surface:#fff;--edge:#CBD5DE;--track:#D3DCE4;--accent:#1B57CE;--on:#fff;--warn:#B4560A;--f1:#fff;--f2:#C9D5E0;--f3:#E3EAF0}
+[data-t=dark]{--bg:#0B1017;--ink:#EDF2F7;--sub:#A3B1BF;--surface:#17202A;--edge:#35424F;--track:#2B3743;--accent:#8FABFF;--on:#0A1838;--warn:#FFB04D;--f1:#1D2833;--f2:#33424F;--f3:#26333F}
+*{box-sizing:border-box;margin:0}body{width:412px;height:892px;overflow:hidden;position:relative;background:var(--bg);color:var(--ink);font:500 15px/1.4 P}
+.n{font-family:N;font-weight:600}.rb{position:absolute;left:16px;top:30px;width:46px;height:46px;border-radius:50%;background:var(--surface);border:1px solid var(--edge);display:grid;place-items:center;font-size:20px}
+h1{position:absolute;left:74px;top:38px;font-size:20px}
+.dial{position:absolute;left:32px;top:80px;width:348px;height:348px}.dial>svg{position:absolute;inset:0}
+.pic{position:absolute;left:18px;top:18px;width:312px;height:312px}.pic img{width:100%;height:100%;display:block;-webkit-mask:radial-gradient(closest-side,#000 80%,transparent)}
+.chips{position:absolute;top:421px;left:0;right:0;display:flex;justify-content:center;gap:6px}.chips span{border:1px solid var(--edge);background:var(--surface);border-radius:24px;padding:11px 14px;font-weight:700;font-size:14px;white-space:nowrap}.chips .on{background:var(--ink);color:var(--bg)}
+.big{position:absolute;top:470px;left:0;right:0;text-align:center;font-weight:700;font-size:18px}.big b{font:600 50px N;margin:0 6px}
+.state{position:absolute;top:542px;left:0;right:0;text-align:center}.warn{color:var(--warn)}
+.go{position:absolute;left:19px;right:19px;top:592px;height:53px;border-radius:27px;background:var(--accent);color:var(--on);display:grid;place-items:center;font-weight:700;font-size:16px}
+.panel{position:absolute;left:0;right:0;top:660px;bottom:0;background:var(--surface);border-radius:26px 26px 0 0;padding:28px 19px}.panel b{display:block;margin-bottom:22px}.li{display:flex;justify-content:space-between;border-bottom:3px solid var(--track);padding-bottom:6px;margin:0 0 26px 32px;font-weight:700}.li span{font-weight:500}
+.s,.s2{stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}.s:not([class*=f]):not([class*=acc]):not([class*=ink]):not([class*=bg]){fill:none}.thin{stroke-width:1.6}.wide{stroke-width:5}.s2{stroke-width:9;stroke:var(--ink)}
+.f1{fill:var(--f1)}.f2{fill:var(--f2)}.f3{fill:var(--f3)}.acc{fill:var(--accent)}.ink{fill:var(--ink)}.bg{fill:var(--bg)}.on:not(span){fill:none;stroke:var(--on);stroke-width:3;stroke-linecap:round}.on.thin{stroke-width:1.8}.onf{fill:var(--on)}.edge{stroke:var(--bg);stroke-width:4}
+.car{position:absolute;left:101px;top:112px;width:210px}.call{position:absolute;width:104px;font-size:14px;font-weight:700;border-bottom:1.5px solid var(--sub);padding-bottom:5px}.call small{display:block;font:500 13px P;color:var(--sub)}.call.r{text-align:right}.call.w{border-color:var(--warn)}.call.w small{color:var(--warn)}
+</style></head><body><script src="art.js"></script><script>
+const q=new URLSearchParams(location.search),v=q.get("v"),p=q.get("p");document.documentElement.dataset.t=q.get("t");
+const D={tire:[["タイヤ空気圧","ブレーキ液","タイヤ"],0,"<b>7</b>か月超過","時期を過ぎています",0,"空気圧の点検を記録する"],oilfilter:[["エアフィルター","エンジンオイル","オイルフィルター"],2,"あと<b>100</b>日","まだ余裕があります",.27,"オイルフィルターの交換を記録する"],battery:[["バッテリー"],0,"あと<b>14</b>か月","まだ余裕があります",.6,"バッテリーの交換を記録する"],oil:[["エンジンオイル","オイルフィルター","エアフィルター"],0,"あと<b>3,200</b>km","まだ余裕があります",.45,"エンジンオイルの交換を記録する"]};
+const list=`<div class="panel"><b>時期の近い順</b><div class="li">タイヤ空気圧<span>7か月超過</span></div><div class="li">ブレーキ液<span>8か月超過</span></div></div>`,head=`<div class="rb">‹</div><h1>整備</h1>`;
+if(p=="top"){const C=(x,y,n,t,r,w)=>`<div class="call ${r?"r":""} ${w?"w":""}" style="${r?"right":"left"}:14px;top:${y}px">${n}<small>${t}</small></div>`;
+document.body.innerHTML=head+`<div class="car">${CARLINE}</div>`+C(0,132,"エンジンオイル","あと 3,200 km")+C(0,262,"エアコンフィルター","156日超過",0,1)+C(1,132,"バッテリー","あと 14か月",1)+C(1,222,"ワイパー","あと 5か月",1)+C(1,420,"タイヤ空気圧","7か月超過",1,1)+list}
+else{const d=D[p],R=168,L=2*Math.PI*R,a=(r,g)=>{const t=g*Math.PI/180;return[174+r*Math.sin(t),174-r*Math.cos(t)].join(" ")},arc=(f,c)=>{const e=-134.6+269.3*f;return`<path d="M${a(R,-134.6)}A${R} ${R} 0 ${f>.67?1:0} 1 ${a(R,e)}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/>`};
+document.body.innerHTML=head+`<div class="dial"><svg viewBox="0 0 348 348" style="overflow:visible">${arc(1,"var(--track)")}${arc(Math.max(.004,d[4]),d[4]?"var(--accent)":"var(--warn)")}</svg><div class="pic">${v=="a"?`<svg viewBox="0 0 312 312">${ART[p]}</svg>`:`<img src="render/${p}.webp">`}</div></div><div class="chips">${d[0].map((n,i)=>`<span class="${i==d[1]?"on":""}">${n}</span>`).join("")}</div><div class="big">${d[2]}</div><div class="state">${d[4]?"✓":"<span class=warn>⚠</span>"}　${d[3]}</div><div class="go">${d[5]}</div>`+list}
+</script></body></html>
