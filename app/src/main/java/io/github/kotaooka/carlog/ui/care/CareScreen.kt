@@ -1,9 +1,8 @@
 package io.github.kotaooka.carlog.ui.care
 
-import io.github.kotaooka.carlog.ui.theme.capped
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,8 +36,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,16 +53,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -79,7 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.kotaooka.carlog.R
@@ -87,14 +81,10 @@ import io.github.kotaooka.carlog.domain.CarPart
 import io.github.kotaooka.carlog.domain.Due
 import io.github.kotaooka.carlog.domain.Forecast
 import io.github.kotaooka.carlog.domain.MaintenanceDue
+import io.github.kotaooka.carlog.domain.PartArt
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.Fmt
-import io.github.kotaooka.carlog.ui.StopEasing
-import io.github.kotaooka.carlog.ui.car.CAR_TOP
-import io.github.kotaooka.carlog.ui.car.CarShots
-import io.github.kotaooka.carlog.ui.car.ENGINE_OPEN
-import io.github.kotaooka.carlog.ui.car.rememberFrames
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
 import io.github.kotaooka.carlog.ui.components.RoundButton
 import io.github.kotaooka.carlog.ui.components.SecondaryButton
@@ -105,14 +95,15 @@ import io.github.kotaooka.carlog.ui.items.dues
 import io.github.kotaooka.carlog.ui.items.remainingText
 import io.github.kotaooka.carlog.ui.mix
 import io.github.kotaooka.carlog.ui.theme.CarTheme
+import io.github.kotaooka.carlog.ui.theme.capped
 import io.github.kotaooka.carlog.ui.theme.numStyle
 import io.github.kotaooka.carlog.ui.theme.textStyle
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 class CareActions(
     val back: () -> Unit,
@@ -131,12 +122,6 @@ private val GEO = mapOf(
     CarPart.BATTERY to Geo(Offset(30f, -140f), 2.1f, false, Offset(50f, -150f), -168f),
     CarPart.WIPER to Geo(Offset(4f, -50f), 1.8f, false, Offset(62f, -56f), -80f),
     CarPart.TIRE to Geo(Offset(72f, 140f), 2.2f, false, Offset(99f, 144f), 144f),
-)
-private val STILLS = mapOf(
-    CarPart.BATTERY to CarShots(intArrayOf(R.drawable.part_battery), intArrayOf(R.drawable.glow_part_battery)),
-    CarPart.TIRE to CarShots(intArrayOf(R.drawable.part_tire), intArrayOf(R.drawable.glow_part_tire)),
-    CarPart.WIPER to CarShots(intArrayOf(R.drawable.part_wiper), intArrayOf(R.drawable.glow_part_wiper)),
-    CarPart.CABIN to CarShots(intArrayOf(R.drawable.part_cabin), intArrayOf(R.drawable.glow_part_cabin)),
 )
 private const val SWEEP = 269.3f
 private const val HALF_SWEEP = 2.35f
@@ -167,11 +152,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
     val sheet = remember { Animatable(0f) }
     val angle = remember { Animatable(0f) }
     val arc = remember { Animatable(0f) }
-    val hood = remember { Animatable(0f) }
-
-    val topImage = rememberFrames(CAR_TOP)
-    val engine = rememberFrames(ENGINE_OPEN)
-    val still = STILLS[part]?.let { rememberFrames(it) }
+    val car = remember { CarLine() }
 
     suspend fun setSheet(open: Boolean, velocity: Float = 0f) {
         haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -180,16 +161,11 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
     }
 
     fun focusOn(due: Due) {
-        val same = part != null && part == CarPart.of(due.item.name) && zoom.targetValue == 1f
         chosen = due.item.id
         done = null
         scope.launch { sheet.animateTo(0f, spring(0.9f, 340f, 0.001f)) }
         scope.launch { angle.animateTo(0f, spring(0.76f, 190f)) }
         scope.launch { zoom.animateTo(1f, spring(0.84f, 300f, 0.001f)) }
-        if (!same) scope.launch {
-            hood.snapTo(0f)
-            hood.animateTo(1f, spring(0.96f, 46f, 0.001f))
-        }
     }
 
     fun unfocus() = scope.launch {
@@ -229,7 +205,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
         val cx = w / 2
         val cy = (areaTop + areaBottom) / 2
         val room = main - areaTop
-        val r = min(min(156f, w / 2 - 46f), (room - 204f * density.fontScale.coerceAtMost(1.4f)) / 2).coerceAtLeast(60f)
+        val r = min(min(156f, w / 2 - 46f), (room - 216f * density.fontScale.coerceAtMost(1.4f)) / 2).coerceAtLeast(46f)
         val ly = areaTop + r + 26f
         val run = (peek - open) * d
 
@@ -253,22 +229,18 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
                 rotate(angle.value, Offset.Zero)
                 scale(scale * d, scale * d, Offset.Zero)
             }) {
-                topImage[0]?.let {
-                    withTransform({ scale(270f / it.width, 560f / it.height, Offset.Zero) }) {
-                        drawImage(it, dstOffset = IntOffset(-it.width / 2, -it.height / 2), dstSize = IntSize(it.width, it.height), filterQuality = FilterQuality.High)
-                    }
-                }
+                car.draw(this, c)
                 val warm = (1f - z * 1.5f).coerceIn(0f, 1f)
                 if (warm > 0f) {
                     if (byPart[CarPart.ENGINE]?.any { it.warn } == true) {
                         drawCircle(
                             Brush.radialGradient(0f to Color(0xF2FFB95C), 0.45f to GLOW.copy(alpha = 0.42f), 1f to Color.Transparent, center = Offset(-20f, -150f), radius = 44f),
-                            44f, Offset(-20f, -150f), alpha = 0.75f * warm, blendMode = BlendMode.Screen,
+                            44f, Offset(-20f, -150f), alpha = 0.75f * warm,
                         )
                     }
                     if (byPart[CarPart.TIRE]?.any { it.warn } == true) {
                         for (side in listOf(-1f, 1f)) {
-                            for ((a, b) in listOf(Offset(96.5f, -162f) to Offset(96.5f, -112f), Offset(100f, 119f) to Offset(100f, 169f))) {
+                            for ((a, b) in listOf(Offset(94f, -170f) to Offset(94f, -122f), Offset(95f, 110f) to Offset(95f, 159f))) {
                                 val from = Offset(a.x * side, a.y)
                                 val to = Offset(b.x * side, b.y)
                                 for ((width, alpha) in listOf(13f to 0.14f, 9f to 0.2f, 5.5f to 0.3f)) drawLine(GLOW, from, to, width, StrokeCap.Round, alpha = alpha * warm)
@@ -294,7 +266,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
                     val far = (if (g.left) 14f else w - 14f) * d
                     val line = (if (due.warn) 1.8f else 1f) * d
                     val outside = if (due.warn) c.warn else c.lead
-                    val inside = if (due.warn) Color(0xFFFFC271) else Color(0xFFF4F8F8)
+                    val inside = if (due.warn) c.warn else c.sub
                     if (p == CarPart.TIRE) {
                         drawLine(outside, Offset(far, y), Offset(dot.x + 5f * d, y), line)
                     } else {
@@ -308,7 +280,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
                         drawPath(path, inside, alpha = if (due.warn) 1f else 0.8f, style = Stroke(line))
                     }
                     drawCircle(inside, (if (due.warn) 5.5f else 3.2f) * d, dot)
-                    drawCircle(Color(0xFF14191B), (if (due.warn) 5.5f else 3.2f) * d, dot, style = Stroke((if (due.warn) 2f else 1.2f) * d))
+                    drawCircle(c.surface, (if (due.warn) 5.5f else 3.2f) * d, dot, style = Stroke((if (due.warn) 2f else 1.2f) * d))
                 }
             }
         }
@@ -352,27 +324,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
             Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = detail }.clearAndSetSemantics { }) {
                 val z = zoom.value
                 val center = Offset(cx * d, ly * d)
-                val radius = r * d
-                val hole = Path().apply { addOval(Rect(center, radius)) }
-                drawPath(
-                    Path().apply {
-                        addRect(Rect(Offset.Zero, size))
-                        addOval(Rect(center, radius))
-                        fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-                    },
-                    c.bg,
-                )
-                clipPath(hole) {
-                    val image = if (part == CarPart.ENGINE) engine[Math.round(hood.value * (engine.count - 1))] else still?.get(0)
-                    val side = radius * 2 * mix(1.22f, 1f, z.coerceIn(0f, 1f))
-                    if (image != null) {
-                        drawImage(
-                            image, dstOffset = IntOffset((center.x - side / 2).toInt(), (center.y - side / 2).toInt()),
-                            dstSize = IntSize(side.toInt(), side.toInt()), filterQuality = FilterQuality.High,
-                        )
-                    }
-                    drawCircle(Brush.radialGradient(0.86f to Color.Transparent, 1f to Color(0x520B1012), center = center, radius = radius), radius, center)
-                }
+                drawRect(c.bg)
                 withTransform({
                     rotate((1 - z) * -70f, center)
                     val k = mix(1.5f, 1f, z)
@@ -396,6 +348,15 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
                     }
                 }
             }
+            PartPicture(
+                PartArt.of(focused.item.name),
+                Modifier.offset((cx - r).dp, (ly - r).dp).size((r * 2).dp).graphicsLayer {
+                    alpha = detail
+                    val k = mix(0.86f, 1f, zoom.value)
+                    scaleX = k
+                    scaleY = k
+                },
+            )
             Detail(
                 data, focused, byPart.getValue(part), if (finished) written else null, { focusOn(it) }, actions,
                 Modifier.offset(y = (ly + r + 14f).dp).graphicsLayer {
@@ -478,7 +439,7 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
                                     if (!isOpen) scope.launch { setSheet(true) }
                                 }
                             },
-                            label = if (here) "車の部位を見る" else "記録と時期",
+                            label = if (here) "部品と時期を見る" else "記録と時期",
                         )
                         if (opened == due.item.id) {
                             Row(Modifier.padding(start = 42.dp, end = 8.dp, top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

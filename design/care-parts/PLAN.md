@@ -11,3 +11,8 @@
 
 ## 見本
 `mock.html?v=a|b&p=tire|oilfilter|battery|oil|top&t=light|dark`、撮影は `node shoot.mjs 出力先`。部品は `blender -b -P parts.py -- 出力先` で描き出す。
+
+## 決まったこと
+- **B に決定**（2026-12-25、利用者「B」）
+- 部品の絵は 15 種類。項目名から選び、決まらないものは工具にする
+- 描き出した PNG は `pack.py` で縁をぼかして WebP にし、アプリに入れる

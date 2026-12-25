@@ -190,9 +190,9 @@ def battery():
     return 0.78, 2.75
 
 
-def oil():
-    body, cap, label = mat("jug", (0.055, 0.06, 0.068), 0.34, 0.0, 0.25), mat("cap", (0.80, 0.33, 0.02), 0.35), mat("label", (0.82, 0.84, 0.86), 0.42)
-    gold = mat("gold", (0.80, 0.33, 0.02), 0.4)
+def jug(color, tone, top_color):
+    body, cap, label = mat("jug", color, 0.34, 0.0, 0.25), mat("cap", top_color, 0.35), mat("label", (0.82, 0.84, 0.86), 0.42)
+    gold = mat("gold", tone, 0.4)
     o = prism("jug", rounded([(-0.62, 0.0), (0.62, 0.0), (0.62, 1.46), (0.36, 1.80), (-0.30, 1.80), (-0.62, 1.40)], 0.3), -0.30, 0.30, body, 0.07)
     hole = prism("hole", rounded([(0.20, 1.06), (0.45, 1.06), (0.45, 1.40), (0.30, 1.62), (0.14, 1.62)], 0.12), -1, 1, body, 0.0)
     hole.hide_render = True
@@ -212,6 +212,225 @@ def oil():
     e = join(parts, "oil")
     e.rotation_euler = (0, 0, math.radians(-26))
     return 1.05, 2.45
+
+
+def oil():
+    return jug((0.055, 0.06, 0.068), (0.80, 0.33, 0.02), (0.80, 0.33, 0.02))
+
+
+def coolant():
+    return jug((0.03, 0.33, 0.22), (0.02, 0.30, 0.19), (0.70, 0.72, 0.74))
+
+
+def washer():
+    return jug((0.05, 0.25, 0.62), (0.03, 0.20, 0.60), (0.70, 0.72, 0.74))
+
+
+def dial(at, size, turn):
+    rim, face, ink, red = mat("rim", (0.03, 0.03, 0.035), 0.35), mat("face", (0.85, 0.86, 0.87), 0.5), mat("ink", (0.02, 0.02, 0.025), 0.5), mat("needle", (0.65, 0.03, 0.02), 0.4)
+    out = [lathe("rim", [(0.0, -0.16), (0.40, -0.16), (0.46, -0.10), (0.46, 0.08), (0.44, 0.11), (0.40, 0.11), (0.385, 0.05), (0.0, 0.05)], rim), lathe("face", [(0.0, 0.056), (0.385, 0.056)], face)]
+    for i in range(11):
+        a = math.radians(225 - 27 * i)
+        t = box("tick", (0.075 if i % 5 == 0 else 0.045, 0.014, 0.006), (0.325 * math.cos(a), 0.325 * math.sin(a), 0.06), ink, 0)
+        t.rotation_euler = (0, 0, a)
+        out.append(t)
+    a = math.radians(62)
+    n = box("needle", (0.34, 0.026, 0.012), (0.11 * math.cos(a), 0.11 * math.sin(a), 0.075), red, 0.004)
+    n.rotation_euler = (0, 0, a)
+    out += [n, lathe("pin", [(0.0, 0.095), (0.04, 0.09), (0.045, 0.06)], ink, 48)]
+    out.append(box("stem", (0.15, 0.13, 0.16), (0, -0.52, -0.02), mat("brass", (0.72, 0.60, 0.38), 0.3, 1.0), 0.02))
+    e = join(out, "dial")
+    e.scale = (size,) * 3
+    e.location = at
+    e.rotation_euler = (pi / 2, 0, turn)
+    return e
+
+
+def pressure():
+    tire()
+    dial((0.50, -0.95, 0.58), 0.80, math.radians(6))
+    return 0.98, 2.6
+
+
+def brakefluid():
+    white, amber, black = mat("tank", (0.72, 0.73, 0.72), 0.35, 0.0, 0.3), mat("amber", (0.72, 0.42, 0.07), 0.3, 0.0, 0.4), mat("cap", (0.025, 0.025, 0.03), 0.4)
+    yellow = mat("yellow", (0.85, 0.52, 0.02), 0.4)
+    out = [prism("tank", rounded([(-0.8, 0.0), (0.8, 0.0), (0.8, 0.82), (0.42, 1.06), (-0.42, 1.06), (-0.8, 0.82)], 0.16), -0.45, 0.45, white, 0.07),
+           prism("fluid", rounded([(-0.806, -0.004), (0.806, -0.004), (0.806, 0.56), (-0.806, 0.56)], 0.10), -0.456, 0.456, amber, 0.07)]
+    for z in (0.24, 0.70):
+        out.append(box("mark", (0.42, 0.012, 0.03), (-0.46, -0.46, z), black, 0.003))
+    out.append(lathe("neck", [(0.37, 1.0), (0.37, 1.12)], white, 100))
+    out.append(lathe("cap", [(0.42, 1.10), (0.44, 1.12), (0.44, 1.34), (0.42, 1.37), (0.0, 1.38)], black, 240, lambda a, z: 1 + 0.014 * math.cos(40 * a)))
+    out.append(lathe("ring", [(0.30, 1.382), (0.30, 1.392), (0.25, 1.392), (0.25, 1.382)], yellow, 100))
+    out.append(box("bang", (0.045, 0.16, 0.012), (0, 0.035, 1.387), yellow, 0.004))
+    out.append(box("dot", (0.045, 0.045, 0.012), (0, -0.09, 1.387), yellow, 0.004))
+    e = join(out, "fluid")
+    e.rotation_euler = (0, 0, math.radians(-28))
+    return 0.68, 2.25
+
+
+def panel(frame, media, edge, pitch, depth):
+    w, h = 0.98, 0.74
+    out = [box("frame", (2 * w, edge, depth), (0, s * (h - edge / 2), 0), frame, 0.02) for s in (-1, 1)]
+    out += [box("frame", (edge, 2 * h, depth), (s * (w - edge / 2), 0, 0), frame, 0.02) for s in (-1, 1)]
+    n = round((2 * w - 2 * edge) / pitch)
+    line = []
+    for i in range(2 * n + 1):
+        line.append((-w + edge + (2 * w - 2 * edge) * i / (2 * n), depth * 0.36 * (1 if i % 2 else -1)))
+    back = [(x, z - 0.02) for x, z in reversed(line)]
+    p = prism("pleats", line + back, -h + edge * 0.8, h - edge * 0.8, media, 0)
+    return out + [p]
+
+
+def cabinfilter():
+    out = panel(mat("frame", (0.70, 0.72, 0.74), 0.55), mat("media", (0.50, 0.55, 0.58), 0.85), 0.05, 0.095, 0.24)
+    arrow = mat("arrow", (0.04, 0.17, 0.50), 0.4)
+    a = prism("arrow", [(-0.17, -0.028), (0.03, -0.028), (0.03, -0.07), (0.17, 0.0), (0.03, 0.07), (0.03, 0.028), (-0.17, 0.028)], -0.742, -0.738, arrow, 0)
+    e = join(out + [a], "cabin")
+    e.rotation_euler = (math.radians(62), 0, math.radians(-30))
+    e.location = (0, 0, 0.76)
+    return 0.72, 2.45
+
+
+def airfilter():
+    out = panel(mat("rubber", (0.60, 0.17, 0.02), 0.5), mat("media", (0.78, 0.70, 0.52), 0.85), 0.12, 0.11, 0.26)
+    lip = mat("lip", (0.60, 0.17, 0.02), 0.5)
+    out += [box("lip", (2.12, 0.10, 0.06), (0, s * 0.75, 0.11), lip, 0.025) for s in (-1, 1)] + [box("lip", (0.10, 1.60, 0.06), (s * 1.01, 0, 0.11), lip, 0.025) for s in (-1, 1)]
+    e = join(out, "air")
+    e.rotation_euler = (math.radians(28), 0, math.radians(-32))
+    e.location = (0, 0, 0.55)
+    return 0.55, 2.5
+
+
+def wiper():
+    black, rubber, grey = mat("beam", (0.06, 0.062, 0.068), 0.35, 0.0, 0.3), mat("rubber", (0.012, 0.012, 0.014), 0.6), mat("clip", (0.13, 0.135, 0.145), 0.4)
+    def sweep(name, section, x0, x1, material, n=60):
+        v, f, m = [], [], len(section)
+        for i in range(n + 1):
+            x = x0 + (x1 - x0) * i / n
+            for y, z in section:
+                v.append((x, y, z - 0.045 * x * x))
+        for i in range(n):
+            for k in range(m):
+                f.append((i * m + k, i * m + (k + 1) % m, (i + 1) * m + (k + 1) % m, (i + 1) * m + k))
+        f += [tuple(range(m)), tuple(range(n * m + m - 1, n * m - 1, -1))]
+        return mesh(name, v, f, material)
+    beam = [(-0.11, 0.0), (0.11, 0.0), (0.10, 0.045), (0.03, 0.075), (-0.02, 0.17), (-0.05, 0.17), (-0.09, 0.05)]
+    out = [sweep("beam", beam, -1.5, -0.2, black), sweep("beam", beam, 0.2, 1.5, black), sweep("rail", [(-0.07, -0.02), (0.07, -0.02), (0.07, 0.03), (-0.07, 0.03)], -1.52, 1.52, grey),
+           sweep("blade", [(-0.022, -0.17), (0.0, -0.185), (0.022, -0.17), (0.03, -0.10), (0.06, -0.07), (0.06, -0.015), (-0.06, -0.015), (-0.06, -0.07), (-0.03, -0.10)], -1.5, 1.5, rubber)]
+    out += [box("clip", (0.44, 0.26, 0.17), (0, 0, 0.075), grey, 0.045), box("lock", (0.22, 0.17, 0.08), (0.02, 0, 0.185), black, 0.03)]
+    for s in (-1, 1):
+        o = box("end", (0.09, 0.24, 0.14), (s * 1.52, 0, 0.04 - 0.045 * 1.52 ** 2), grey, 0.035)
+        o.rotation_euler = (0, s * 0.137, 0)
+        out.append(o)
+    e = join(out, "wiper")
+    e.rotation_euler = (math.radians(24), math.radians(-24), math.radians(26))
+    e.scale = (0.86, 1.25, 1.25)
+    e.location = (0, 0, 0.92)
+    return 0.92, 2.6
+
+
+def plug():
+    steel, white, nickel = mat("steel", (0.60, 0.61, 0.63), 0.25, 1.0), mat("ceramic", (0.80, 0.81, 0.82), 0.18, 0.0, 0.8), mat("nickel", (0.40, 0.39, 0.37), 0.35, 1.0)
+    rib = []
+    for i in range(5):
+        z = 1.34 + 0.11 * i
+        rib += [(0.158, z), (0.172, z + 0.02), (0.172, z + 0.06), (0.158, z + 0.08), (0.150, z + 0.095)]
+    out = [lathe("ceramic", [(0.205, 1.02), (0.205, 1.12), (0.18, 1.28)] + rib + [(0.145, 1.92), (0.12, 1.96), (0.0, 1.96)], white),
+           lathe("post", [(0.055, 1.94), (0.055, 2.02), (0.085, 2.05), (0.085, 2.17), (0.065, 2.20), (0.0, 2.20)], steel, 80),
+           lathe("hex", [(0.0, 0.80), (0.27, 0.80), (0.30, 0.825), (0.30, 1.0), (0.27, 1.025), (0.0, 1.03)], steel, 6), lathe("shell", [(0.235, 1.0), (0.235, 1.08), (0.20, 1.10)], steel),
+           lathe("seat", [(0.0, 0.72), (0.245, 0.72), (0.255, 0.74), (0.255, 0.80)], steel), lathe("washer", [(0.19, 0.66), (0.262, 0.665), (0.27, 0.69), (0.262, 0.715), (0.19, 0.72)], nickel)]
+    v, f, turns, m = [], [], 13, 60
+    prof = [(0.168, 0.0), (0.198, 0.25), (0.198, 0.4), (0.168, 0.75)]
+    p = 0.036
+    rings = turns * m
+    for i in range(rings + 1):
+        a = 2 * pi * i / m
+        for q, t in prof:
+            v.append((q * math.cos(a), q * math.sin(a), 0.17 + p * (i / m + t)))
+    for i in range(rings):
+        for k in range(3):
+            f.append((4 * i + k, 4 * i + 4 + k, 4 * i + 5 + k, 4 * i + 1 + k))
+        if i + m <= rings:
+            f.append((4 * i + 3, 4 * i + 7, 4 * (i + m) + 4 if i + m < rings else 4 * (i + m), 4 * (i + m)))
+    out += [mesh("thread", v, f, steel), lathe("core", [(0.0, 0.16), (0.172, 0.16), (0.172, 0.68)], steel), lathe("nose", [(0.0, 0.075), (0.05, 0.08), (0.085, 0.165)], white), lathe("tip", [(0.0, 0.035), (0.032, 0.035), (0.032, 0.09)], nickel, 48)]
+    out += [box("ground", (0.045, 0.075, 0.18), (0.13, 0, 0.085), nickel, 0.01), box("ground", (0.17, 0.075, 0.04), (0.065, 0, 0.0), nickel, 0.012)]
+    e = join(out, "plug")
+    e.rotation_euler = (0, math.radians(38), math.radians(-18))
+    e.location = (-0.62, 0.2, 0.18)
+    return 1.0, 2.25
+
+
+def belt():
+    rubber = mat("belt", (0.028, 0.029, 0.032), 0.55)
+    path = []
+    n = 120
+    for i in range(n):
+        a = pi / 2 + pi * i / n
+        path.append((-0.52 + 0.50 * math.cos(a), 0.50 * math.sin(a), math.cos(a), math.sin(a)))
+    for i in range(n):
+        a = -pi / 2 + pi * i / n
+        path.append((0.62 + 0.40 * math.cos(a), 0.40 * math.sin(a), math.cos(a), math.sin(a)))
+    ribs, w = 6, 0.42
+    section = [(0.0, -w / 2), (0.0, w / 2)]
+    for i in range(ribs):
+        y = w / 2 - w * i / ribs
+        s = w / ribs
+        section += [(-0.05, y), (-0.095, y - s * 0.32), (-0.095, y - s * 0.68), (-0.05, y - s)]
+    m, k = len(section), len(path)
+    v = [(x + d * nx, y, z + d * nz) for x, z, nx, nz in path for d, y in section]
+    f = [(i * m + j, i * m + (j + 1) % m, ((i + 1) % k) * m + (j + 1) % m, ((i + 1) % k) * m + j) for i in range(k) for j in range(m)]
+    e = join([mesh("belt", v, f, rubber)], "belt")
+    e.rotation_euler = (math.radians(-6), math.radians(-12), math.radians(-32))
+    e.location = (0, 0, 0.66)
+    return 0.62, 2.3
+
+
+def brake():
+    iron, dark, hat, red = mat("iron", (0.50, 0.51, 0.53), 0.26, 1.0), mat("dark", (0.02, 0.02, 0.022), 0.6), mat("hat", (0.16, 0.165, 0.175), 0.45, 0.8), mat("caliper", (0.55, 0.03, 0.02), 0.35, 0.0, 0.5)
+    out = [lathe("front", [(0.50, 0.05), (0.50, 0.085), (0.99, 0.085), (1.0, 0.075), (1.0, 0.035), (0.99, 0.03), (0.5, 0.03)], iron, 220), lathe("rear", [(0.5, -0.03), (0.99, -0.03), (1.0, -0.035), (1.0, -0.075), (0.99, -0.085), (0.5, -0.085)], iron, 220), lathe("vent", [(0.93, -0.04), (0.93, 0.04)], dark)]
+    for i in range(48):
+        a = 2 * pi * i / 48
+        g = box("vane", (0.08, 0.02, 0.066), (0.95 * math.cos(a), 0.95 * math.sin(a), 0), iron, 0)
+        g.rotation_euler = (0, 0, a)
+        out.append(g)
+    for i in range(36):
+        a = 2 * pi * i / 36
+        q = (0.62, 0.75, 0.88)[i % 3]
+        o = lathe("hole", [(0.0, 0.0862), (0.022, 0.0862)], dark, 28)
+        o.location = (q * math.cos(a), q * math.sin(a), 0)
+        out.append(o)
+    out.append(lathe("hat", [(0.0, 0.24), (0.17, 0.24), (0.17, 0.27), (0.40, 0.27), (0.44, 0.24), (0.455, 0.09), (0.51, 0.088)], hat))
+    out.append(lathe("bore", [(0.0, 0.242), (0.165, 0.242)], dark))
+    for i in range(5):
+        a = 2 * pi * i / 5 + 0.3
+        o = lathe("bolt", [(0.0, 0.273), (0.036, 0.273)], dark, 40)
+        o.location = (0.285 * math.cos(a), 0.285 * math.sin(a), 0)
+        out.append(o)
+    arc = [(1.12 * math.cos(t), 1.12 * math.sin(t)) for t in [math.radians(118 + 62 * i / 24) for i in range(25)]] + [(0.60 * math.cos(t), 0.60 * math.sin(t)) for t in [math.radians(178 - 58 * i / 24) for i in range(25)]]
+    c = prism("caliper", arc, -0.27, 0.20, red, 0.05)
+    c.rotation_euler = (-pi / 2, 0, 0)
+    c.scale = (1, 1, -1)
+    out.append(c)
+    e = join(out, "brake")
+    e.rotation_euler = (pi / 2, 0, math.radians(-32))
+    e.location = (0, 0, 1.0)
+    return 1.02, 2.35
+
+
+def tool():
+    steel = mat("steel", (0.56, 0.57, 0.60), 0.24, 1.0)
+    head = [(0.36 * math.cos(t), 1.05 + 0.33 * math.sin(t)) for t in [math.radians(48 + (360 - 96) * i / 40 + 48) for i in range(41)]]
+    head += [(0.155, 1.05 + 0.33 * 0.84), (0.155, 1.02), (0.08, 0.93), (-0.08, 0.93), (-0.155, 1.02), (-0.155, 1.05 + 0.33 * 0.84)]
+    grip = rounded([(-0.13, -0.95), (0.13, -0.95), (0.105, 0.85), (-0.105, 0.85)], 0.03)
+    out = [prism("head", [(x, z) for x, z in head if True], -0.085, 0.085, steel, 0.02), prism("grip", grip, -0.055, 0.055, steel, 0.03)]
+    ring = lathe("ring", [(0.17, -0.10), (0.27, -0.10), (0.30, -0.07), (0.30, 0.07), (0.27, 0.10), (0.17, 0.10), (0.17, -0.10)], steel, 144, lambda a, z: 1)
+    ring.rotation_euler = (pi / 2, 0, 0)
+    ring.location = (0, 0, -1.12)
+    e = join(out + [ring], "tool")
+    e.rotation_euler = (math.radians(-18), math.radians(40), math.radians(-14))
+    e.location = (0, 0, 1.28)
+    return 1.24, 2.75
 
 
 def light(at, size, power, target):
@@ -269,6 +488,6 @@ def render(name, build):
     bpy.ops.render.render(write_still=True)
 
 
-for name, build in {"tire": tire, "oilfilter": oilfilter, "battery": battery, "oil": oil}.items():
+for name, build in {f.__name__: f for f in (tire, pressure, oilfilter, battery, oil, coolant, washer, brakefluid, cabinfilter, airfilter, wiper, plug, belt, brake, tool)}.items():
     if not ONLY or name in ONLY:
         render(name, build)
