@@ -27,6 +27,7 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -37,6 +38,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +54,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -60,7 +65,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,15 +85,18 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -98,20 +108,24 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import io.github.kotaooka.carlog.CarLogApp
 import io.github.kotaooka.carlog.R
+import io.github.kotaooka.carlog.domain.Zoom
 import io.github.kotaooka.carlog.domain.receipt.TextLine
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
 import io.github.kotaooka.carlog.ui.components.SecondaryButton
 import io.github.kotaooka.carlog.ui.home.Glyph
 import io.github.kotaooka.carlog.ui.theme.CarTheme
+import io.github.kotaooka.carlog.ui.theme.capped
+import io.github.kotaooka.carlog.ui.theme.numStyle
 import io.github.kotaooka.carlog.ui.theme.textStyle
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 private const val LONG_SIDE = 2400
 
@@ -152,6 +166,7 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
     var stage by remember { mutableStateOf<Stage>(Stage.Aim) }
     var granted by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var refused by rememberSaveable { mutableStateOf(false) }
+    val zoom = rememberSaveable { mutableFloatStateOf(1f) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         granted = it
         refused = !it
@@ -204,7 +219,7 @@ fun CameraScreen(target: ScanTarget, onClose: () -> Unit, onManual: () -> Unit, 
             Stage.Aim, Stage.Shoot -> if (waiting) {
                 Working(null)
             } else if (granted) {
-                Finder(target, s == Stage.Shoot, { shot -> read(Stage.Shoot) { shot() } }, choose, onManual, onClose)
+                Finder(target, zoom, s == Stage.Shoot, { shot -> read(Stage.Shoot) { shot() } }, choose, onManual, onClose)
             } else {
                 Blocked(refused, { ask.launch(Manifest.permission.CAMERA) }, choose, onManual, onClose)
             }
@@ -273,7 +288,7 @@ private suspend fun ImageCapture.shoot(context: android.content.Context): Bitmap
 }
 
 @Composable
-private fun Finder(target: ScanTarget, shooting: Boolean, onShot: (suspend () -> Bitmap) -> Unit, onPick: () -> Unit, onManual: () -> Unit, onClose: () -> Unit) {
+private fun Finder(target: ScanTarget, zoom: MutableFloatState, shooting: Boolean, onShot: (suspend () -> Bitmap) -> Unit, onPick: () -> Unit, onManual: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
@@ -286,6 +301,16 @@ private fun Finder(target: ScanTarget, shooting: Boolean, onShot: (suspend () ->
             ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(LONG_SIDE, 1800), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build(),
         ).build()
     }
+    val scope = rememberCoroutineScope()
+    var gliding by remember { mutableStateOf<Job?>(null) }
+    val range = camera?.cameraInfo?.zoomState?.value
+    val least = range?.minZoomRatio ?: 1f
+    val most = range?.maxZoomRatio ?: 1f
+    fun zoomTo(value: Float) {
+        zoom.floatValue = value.coerceIn(least, most)
+        camera?.cameraControl?.setZoomRatio(zoom.floatValue)
+    }
+    LaunchedEffect(camera) { if (camera != null) zoomTo(zoom.floatValue) }
     DisposableEffect(owner) {
         var provider: ProcessCameraProvider? = null
         val preview = Preview.Builder().build().apply { setSurfaceProvider { request = it } }
@@ -305,7 +330,17 @@ private fun Finder(target: ScanTarget, shooting: Boolean, onShot: (suspend () ->
             provider?.unbind(preview, capture)
         }
     }
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier.fillMaxSize().pointerInput(camera, shooting) {
+            if (camera == null || shooting) return@pointerInput
+            detectTransformGestures { _, _, factor, _ ->
+                if (factor != 1f) {
+                    gliding?.cancel()
+                    zoomTo(Zoom.by(zoom.floatValue, factor, least, most))
+                }
+            }
+        },
+    ) {
         request?.let { CameraXViewfinder(it, Modifier.fillMaxSize()) }
         Guide(target)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -320,6 +355,14 @@ private fun Finder(target: ScanTarget, shooting: Boolean, onShot: (suspend () ->
                 }
             }
             Spacer(Modifier.weight(1f))
+            val steps = remember(least, most) { Zoom.steps(least, most) }
+            if (steps.size > 1) {
+                ZoomSteps(steps, zoom.floatValue, !shooting, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp)) { to ->
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    gliding?.cancel()
+                    gliding = scope.launch { animate(zoom.floatValue, to, animationSpec = tween(260)) { value, _ -> zoomTo(value) } }
+                }
+            }
             Text(
                 if (broken) "カメラを使えません。写真を選ぶか、手で入れてください" else if (shooting) "撮っています。動かさないでください" else target.hint,
                 style = textStyle(14, FontWeight.Bold), color = Light, textAlign = TextAlign.Center,
@@ -357,6 +400,28 @@ private fun Guide(target: ScanTarget) {
                 lineTo(x + sx * arm, y)
             }
             drawPath(path, Light, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        }
+    }
+}
+
+@Composable
+private fun ZoomSteps(steps: List<Float>, now: Float, enabled: Boolean, modifier: Modifier, onStep: (Float) -> Unit) {
+    val chosen = Zoom.chosen(now, steps)
+    Row(modifier.clip(CircleShape).background(Shade.copy(alpha = 0.6f)).padding(horizontal = 4.dp).selectableGroup()) {
+        steps.forEach { step ->
+            val on = step == chosen
+            Box(
+                Modifier.size(52.dp, 48.dp).selectable(on, remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.RadioButton) { onStep(step) }
+                    .semantics {
+                        contentDescription = "${Zoom.label(step)} 倍"
+                        if (on) stateDescription = "今は ${Zoom.label(now)} 倍"
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.height(36.dp).widthIn(min = 44.dp).clip(CircleShape).background(if (on) Light else Color.Transparent).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                    Text("${Zoom.label(if (on) now else step)}×", style = numStyle(16).capped(1.2f), color = if (on) Shade else Light, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+                }
+            }
         }
     }
 }

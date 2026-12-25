@@ -3,9 +3,11 @@ package io.github.kotaooka.carlog.data
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.kotaooka.carlog.domain.CarPaint
+import io.github.kotaooka.carlog.domain.CarPhoto
 import io.github.kotaooka.carlog.domain.DefaultItems
 import io.github.kotaooka.carlog.domain.OdometerEstimate
 import io.github.kotaooka.carlog.domain.OdometerReading
+import io.github.kotaooka.carlog.domain.PhotoPlace
 import io.github.kotaooka.carlog.domain.TripSummary
 import io.github.kotaooka.carlog.domain.drive.Fix
 import io.github.kotaooka.carlog.domain.drive.NamedPlace
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -38,6 +41,21 @@ class Settings(context: Context) {
     fun setCarPaint(paint: CarPaint) {
         prefs.edit().putString(KEY_PAINT, paint.id).apply()
         _carPaint.value = paint
+    }
+
+    private val _carPhoto = MutableStateFlow(
+        prefs.getString(KEY_PHOTO, null)?.takeIf { File(CarPhotos.folder(context), it).isFile }
+            ?.let { CarPhoto(it, PhotoPlace(prefs.getFloat(KEY_PHOTO_X, 0.5f), prefs.getFloat(KEY_PHOTO_Y, 0.5f), prefs.getFloat(KEY_PHOTO_ZOOM, 1f))) },
+    )
+    val carPhoto: StateFlow<CarPhoto?> = _carPhoto
+
+    fun setCarPhoto(photo: CarPhoto?): Boolean {
+        val saved = prefs.edit().apply {
+            if (photo == null) listOf(KEY_PHOTO, KEY_PHOTO_X, KEY_PHOTO_Y, KEY_PHOTO_ZOOM).forEach { remove(it) }
+            else putString(KEY_PHOTO, photo.file).putFloat(KEY_PHOTO_X, photo.place.x).putFloat(KEY_PHOTO_Y, photo.place.y).putFloat(KEY_PHOTO_ZOOM, photo.place.zoom)
+        }.commit()
+        if (saved) _carPhoto.value = photo
+        return saved
     }
 
     fun setIntervalsReviewed() {
@@ -102,6 +120,10 @@ class Settings(context: Context) {
     private companion object {
         const val KEY_CAR = "carName"
         const val KEY_PAINT = "carPaint"
+        const val KEY_PHOTO = "carPhoto"
+        const val KEY_PHOTO_X = "carPhotoX"
+        const val KEY_PHOTO_Y = "carPhotoY"
+        const val KEY_PHOTO_ZOOM = "carPhotoZoom"
         const val KEY_REVIEWED = "intervalsReviewed"
         const val KEY_SEEDED = "itemsSeeded"
         const val KEY_ASKED = "notificationAsked"

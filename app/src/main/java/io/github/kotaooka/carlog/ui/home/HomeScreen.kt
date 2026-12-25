@@ -1,6 +1,5 @@
 package io.github.kotaooka.carlog.ui.home
 
-import io.github.kotaooka.carlog.ui.theme.capped
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -13,26 +12,33 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,8 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -57,8 +63,6 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -67,33 +71,33 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.kotaooka.carlog.R
-import io.github.kotaooka.carlog.data.drive.Trip
 import io.github.kotaooka.carlog.data.drive.Spot
-import io.github.kotaooka.carlog.domain.CarPart
+import io.github.kotaooka.carlog.data.drive.Trip
+import io.github.kotaooka.carlog.domain.CarPhoto
 import io.github.kotaooka.carlog.domain.Insight
 import io.github.kotaooka.carlog.domain.MaintenanceDue
-import io.github.kotaooka.carlog.domain.drive.Frame
 import io.github.kotaooka.carlog.domain.drive.FlatView
+import io.github.kotaooka.carlog.domain.drive.Frame
 import io.github.kotaooka.carlog.domain.drive.GeoPoint
 import io.github.kotaooka.carlog.domain.drive.Ground
 import io.github.kotaooka.carlog.domain.drive.MapFit
 import io.github.kotaooka.carlog.domain.drive.Mercator
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.StopEasing
-import io.github.kotaooka.carlog.ui.car.CAR_FRAME_M
-import io.github.kotaooka.carlog.ui.car.CAR_FROM_EL
-import io.github.kotaooka.carlog.ui.car.CAR_NOSE
-import io.github.kotaooka.carlog.ui.car.CAR_TARGET_M
-import io.github.kotaooka.carlog.ui.car.CAR_TO_EL
 import io.github.kotaooka.carlog.ui.car.CAR_TOP
-import io.github.kotaooka.carlog.ui.car.CAR_TURN
+import io.github.kotaooka.carlog.ui.car.CarPicture
 import io.github.kotaooka.carlog.ui.car.ENGINE_OPEN
-import io.github.kotaooka.carlog.ui.car.rememberFrames
+import io.github.kotaooka.carlog.ui.car.PhotoFrame
+import io.github.kotaooka.carlog.ui.car.WarmFrames
+import io.github.kotaooka.carlog.ui.car.rememberCarPhoto
 import io.github.kotaooka.carlog.ui.clockText
 import io.github.kotaooka.carlog.ui.components.RoundButton
 import io.github.kotaooka.carlog.ui.dayOf
@@ -107,17 +111,15 @@ import io.github.kotaooka.carlog.ui.map.MapState
 import io.github.kotaooka.carlog.ui.mix
 import io.github.kotaooka.carlog.ui.smooth
 import io.github.kotaooka.carlog.ui.theme.CarTheme
+import io.github.kotaooka.carlog.ui.theme.capped
 import io.github.kotaooka.carlog.ui.theme.numStyle
 import io.github.kotaooka.carlog.ui.theme.textStyle
-import io.github.kotaooka.carlog.ui.turn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.math.cos
-import kotlin.math.pow
 
 class HomeActions(
     val scan: () -> Unit,
@@ -133,12 +135,13 @@ class HomeActions(
     val items: () -> Unit,
     val settings: () -> Unit,
     val meter: () -> Unit,
+    val photo: () -> Unit,
     val startTrip: () -> Unit,
     val stopTrip: () -> Unit,
     val tell: (String) -> Unit,
 )
 
-private data class Scene(val tripId: Long, val points: List<GeoPoint>, val bearing: Double, val flat: FlatView) {
+private data class Scene(val tripId: Long, val points: List<GeoPoint>, val flat: FlatView) {
     val car: GeoPoint get() = points.last()
 }
 
@@ -151,22 +154,12 @@ internal fun Modifier.placedWhile(shown: () -> Boolean) = layout { measurable, c
     layout(placeable.width, placeable.height) { if (shown()) placeable.place(0, 0) }
 }
 
-private const val HOME_TILT = 54.0
-private const val HOME_ZOOM = 17.0
-private const val CAR_SIZE = 444f
-private const val CAR_SMALL = 0.21f
-
-private fun anchor(part: CarPart?): Offset? = when (part) {
-    CarPart.TIRE -> Offset(0.529f, 0.696f)
-    CarPart.ENGINE -> Offset(0.734f, 0.497f)
-    CarPart.BATTERY -> Offset(0.700f, 0.487f)
-    CarPart.WIPER -> Offset(0.560f, 0.428f)
-    CarPart.CABIN -> Offset(0.520f, 0.385f)
-    null -> null
-}
+private const val LOW_BAND = 64f
+private const val AWAY_TILT = 34.0
+private const val AWAY_ZOOM = 0.35
 
 @Composable
-fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.carlog.domain.drive.Fix>>, live: io.github.kotaooka.carlog.drive.LiveTrip?, read: Set<String>, park: Boolean, onParked: () -> Unit, actions: HomeActions) {
+fun HomeScreen(data: AppData, photo: CarPhoto?, pathOf: (Long) -> Flow<List<io.github.kotaooka.carlog.domain.drive.Fix>>, live: io.github.kotaooka.carlog.drive.LiveTrip?, read: Set<String>, park: Boolean, onParked: () -> Unit, actions: HomeActions) {
     val c = CarTheme.colors
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -177,7 +170,6 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
     val pull = remember { Pull() }
     val opening by remember { derivedStateOf { p.targetValue > 0f } }
     val isOpen = remember { derivedStateOf { p.targetValue > 0.5f } }
-    val pitch = remember { Animatable(0f) }
     val swap = remember { Animatable(1f) }
     val drawn = remember { Animatable(1f) }
     var chosen by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -187,7 +179,9 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
     var footPx by remember { mutableFloatStateOf(0f) }
     var grabPx by remember { mutableFloatStateOf(0f) }
     var mapState by remember { mutableStateOf(MapState.LOADING) }
-    val frames = rememberFrames(CAR_TURN, if (startOpen) CAR_TURN.base.lastIndex else 0, wait = true, next = AFTER_HOME)
+    val picture by rememberCarPhoto(photo)
+    val pictured by animateFloatAsState(if (picture == null) 0f else 1f, tween(260), label = "photo")
+    WarmFrames(AFTER_HOME)
 
     val trip = data.trips.firstOrNull { it.id == chosen } ?: data.trips.firstOrNull()
     val dueList = remember(data) { MaintenanceDue.sortForHome(dues(data)) }
@@ -198,10 +192,6 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
         val changed = wasOpen != (target == 1f)
         if (changed) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         wasOpen = target == 1f
-        if (changed) scope.launch {
-            pitch.animateTo(if (target == 1f) 1.1f else -1.1f, tween(130))
-            pitch.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 120f))
-        }
         p.animateTo(target, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 95f, visibilityThreshold = 0.0006f), velocity)
         if (target == 0f && parked) parked = false
     }
@@ -227,9 +217,6 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
         val foot = if (footPx > 0) footPx / d else 212f
         val free = (peek - foot - header).coerceAtLeast(80f)
         val footTop = peek - foot - (free * 0.12f).coerceIn(10f, 48f)
-        val carScale = minOf(w / 412f, (footTop - 43f - header - 8f) / 119f).coerceIn(0.35f, 1.5f)
-        val homeX = w / 2
-        val homeY = footTop - 43f * carScale.coerceAtMost(1f)
         pull.range = (peek - open) * d
 
         var scene by remember { mutableStateOf<Scene?>(null) }
@@ -246,9 +233,8 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             }
             val full = pathOf(t.id).first { it.isNotEmpty() }.map { GeoPoint(it.lat, it.lon) }
             val points = MapFit.thin(full, 300)
-            val bearing = ((MapFit.heading(full) ?: CAR_NOSE) - CAR_NOSE + 360) % 360
-            val frame = Frame(58f, topBar + 108f, w - 58f, open - 46f)
-            val next = Scene(t.id, points, bearing, MapFit.fit(if (parked) listOf(points.last()) else points, frame, bearing, 16.0))
+            val frame = Frame(44f, topBar + 132f, w - 44f, open - 46f)
+            val next = Scene(t.id, points, MapFit.fit(if (parked) listOf(points.last()) else points, frame, 0.0, 16.0))
             val old = scene
             if (old != null && (old.tripId != next.tripId || old.flat.zoom != next.flat.zoom)) {
                 before = old
@@ -274,11 +260,11 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
                 MapCamera(
                     lat = Math.toDegrees(2 * kotlin.math.atan(kotlin.math.exp(Math.PI * (1 - 2 * y))) - Math.PI / 2),
                     lon = x * 360 - 180,
-                    zoom = mix(HOME_ZOOM, mix(from.flat.zoom, s.flat.zoom, k), e.toDouble()),
-                    tilt = mix(HOME_TILT, 0.0, e.toDouble()),
-                    bearing = turn(from.bearing, s.bearing, k),
-                    focusX = mix(homeX, mix(a.x, b.x, k.toFloat()), e) * d,
-                    focusY = mix(homeY, mix(a.y, b.y, k.toFloat()), e) * d,
+                    zoom = mix(from.flat.zoom, s.flat.zoom, k) + AWAY_ZOOM * (1 - e),
+                    tilt = AWAY_TILT * (1 - e),
+                    bearing = 0.0,
+                    focusX = mix(a.x, b.x, k.toFloat()) * d,
+                    focusY = mix(a.y, b.y, k.toFloat()) * d,
                 )
             }
         }
@@ -313,12 +299,13 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
         }
 
         val mapped = data.mapOn && scene != null
-        PlainGround(Modifier.fillMaxSize(), homeY)
+        val away = { smooth(0.12f, 0.6f, p.value) }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = away() }.background(c.land))
         if (mapped) {
             val seen by animateFloatAsState(if (mapState == MapState.SHOWN) 1f else 0f, tween(500), label = "map")
-            MapGround(camera, { mapState = it }, Modifier.fillMaxSize().alpha(seen))
+            MapGround(camera, { mapState = it }, Modifier.fillMaxSize().graphicsLayer { alpha = seen * away() })
         }
-        Veils({ p.value }, header / h, (homeY + 4f) / h, footTop / h)
+        TopVeil { p.value }
 
         Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
             val s = scene ?: return@Canvas
@@ -340,57 +327,32 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             val start = if (measure.length > 0) measure.getPosition(measure.length - end) else at(s.points.first())
             drawCircle(c.surface, 9f * d, start, alpha = show)
             drawCircle(c.accent, 6.5f * d, start, alpha = show, style = Stroke(5f * d))
-        }
-
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
-            val v = p.value
-            val e = smooth(0f, 1f, v)
-            val k = mix(1f, CAR_SMALL, e.pow(0.82f)) * mix(carScale, 1f, e)
-            val side = CAR_SIZE * k * d
-            val cam = camera()
-            val home = Offset(homeX * d, homeY * d)
-            val focus = if (cam != null) Offset(cam.focusX, cam.focusY) else Offset(home.x, mix(homeY, (topBar + 100f + open) / 2, e) * d)
-            val el = Math.toRadians(mix(CAR_FROM_EL, CAR_TO_EL, e).toDouble())
-            val lift = (CAR_TARGET_M * cos(el) / CAR_FRAME_M * side).toFloat()
-            val image = frames[Math.round(e * (frames.count - 1))] ?: return@Canvas
-            val topLeft = Offset(focus.x - side / 2, focus.y - lift - side / 2)
-            val pool = 1f - smooth(0f, 0.35f, e)
-            if (pool > 0f) {
-                val center = Offset(focus.x, focus.y + 14f * d * carScale)
-                val radius = side * 0.46f
-                scale(1f, 0.3f, center) {
-                    drawCircle(Brush.radialGradient(listOf(c.accent.copy(alpha = if (c.dark) 0.34f else 0.2f), Color.Transparent), center, radius), radius, center, alpha = pool)
-                }
-            }
-            rotate(pitch.value, Offset(focus.x, focus.y)) {
-                drawImage(image, dstOffset = IntOffset(topLeft.x.toInt(), topLeft.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
-            }
-        }
-
-        val part = nearest?.let { CarPart.of(it.item.name) }
-        val hook = if (nearest != null && nearest.warn && density.fontScale <= 1.3f) anchor(part) else null
-        val hookX = hook?.let { homeX + (it.x - 0.5f) * CAR_SIZE * carScale }
-        if (hook != null && hookX != null) {
-            Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
-                val a = 1f - smooth(0.01f, 0.2f, p.value)
-                if (a <= 0f) return@Canvas
-                val lift = (CAR_TARGET_M * cos(Math.toRadians(CAR_FROM_EL.toDouble())) / CAR_FRAME_M).toFloat() * CAR_SIZE * carScale
-                val y = homeY - lift + (hook.y - 0.5f) * CAR_SIZE * carScale
-                val from = Offset(hookX * d, (y + if (part == CarPart.TIRE) 4f else 0f) * d)
-                drawLine(c.warn, from, Offset(hookX * d, (footTop + 11f) * d), 1.5f * d, alpha = a)
-                if (part != CarPart.TIRE) {
-                    drawCircle(Color(0xFFFFC271), 4.5f * d, from, alpha = a)
-                    drawCircle(Color(0xFF14191B), 4.5f * d, from, alpha = a, style = Stroke(1.6f * d))
-                }
-            }
+            val stop = at(s.car)
+            drawCircle(c.surface, 13f * d, stop, alpha = show)
+            drawCircle(c.accent, 9f * d, stop, alpha = show)
         }
 
         val homeShown by remember { derivedStateOf { p.value < 0.4f } }
         val homeAlpha by remember { derivedStateOf { 1f - smooth(0.04f, 0.4f, p.value) } }
         Box(Modifier.fillMaxSize().placedWhile { homeShown }) {
+            val roomy = footTop - header >= LOW_BAND
+            SideEffect { PhotoFrame.height = if (roomy) footTop - header else 0f }
+            val band = Modifier.offset(y = header.dp).fillMaxWidth().height((footTop - header).dp)
+                .graphicsLayer { alpha = homeAlpha; translationY = -10f * d * p.value }
+            val image = picture
+            if (roomy && image != null && photo != null) {
+                Box(
+                    band.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "写真を変える", role = Role.Button, onClick = actions.photo)
+                        .semantics { contentDescription = "自分の車の写真" }.graphicsLayer { alpha = pictured },
+                ) { CarPicture(image, photo.place, Modifier.fillMaxSize()) }
+            } else if (roomy && photo == null) {
+                Box(band, contentAlignment = Alignment.Center) {
+                    PhotoInvite(actions.photo, footTop - header >= 120f, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (footTop - header >= 120f) 12.dp else 4.dp).heightIn(max = 190.dp).fillMaxHeight())
+                }
+            }
             HomeTop(data, live, insight, actions, Modifier.graphicsLayer { alpha = homeAlpha; translationY = -18f * d * p.value }.onSizeChanged { headerPx = it.height.toFloat() })
             HomeFoot(
-                data, nearest, hookX, actions,
+                data, nearest, actions,
                 onParking = ::showParking,
                 modifier = Modifier.offset(y = footTop.dp).graphicsLayer { alpha = homeAlpha; translationY = 26f * d * p.value }.onSizeChanged { footPx = it.height.toFloat() },
             )
@@ -401,7 +363,7 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
             TripTop(trip, parked, data, { scope.launch { settle(0f) } }, actions, Modifier.padding(top = (topBar + 8f).dp).graphicsLayer { alpha = tripAlpha; translationY = 12f * d * (1 - p.value) })
             scene?.let { s ->
                 val name = if (parked) trip?.to?.name else trip?.from?.name
-                if (name != null) PlaceTag(name, { alpha -> alpha * tripAlpha * if (swap.isRunning) swap.value else 1f }, if (parked) s.flat.place(s.car) else s.flat.place(s.points.first()), w, if (parked) 58f else 22f)
+                if (name != null) PlaceTag(name, { alpha -> alpha * tripAlpha * if (swap.isRunning) swap.value else 1f }, if (parked) s.flat.place(s.car) else s.flat.place(s.points.first()), w, 22f)
             }
             val note = when {
                 data.trips.isEmpty() -> "走行を記録すると、通った道がここに出ます"
@@ -411,16 +373,17 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
                 else -> null
             }
             if (note != null) {
-                Text(note, style = textStyle(12), color = c.sub, modifier = Modifier.align(Alignment.TopCenter).offset(y = (open - 34f).dp).graphicsLayer { alpha = tripAlpha })
+                Text(note, style = textStyle(12), color = c.sub, modifier = Modifier.align(Alignment.TopCenter).offset(y = (if (scene != null) open - 34f else (topBar + 90f + open) / 2 - 10f).dp).graphicsLayer { alpha = tripAlpha }.background(c.land, CircleShape).padding(horizontal = 10.dp))
             }
         }
         if (mapped && mapState == MapState.SHOWN) {
             Text(
                 MAP_CREDIT, style = textStyle(9).capped(1.2f), color = c.sub, maxLines = 1,
                 modifier = Modifier.align(Alignment.TopEnd).graphicsLayer {
-                    translationY = mix(header, open - 22f, smooth(0f, 1f, p.value)) * d
+                    translationY = (open - 22f) * d
+                    alpha = smooth(0.4f, 0.8f, p.value)
                 }.drawBehind {
-                    drawRoundRect(c.bg, cornerRadius = CornerRadius(6f * d), alpha = 0.8f * smooth(0.3f, 0.8f, p.value))
+                    drawRoundRect(c.bg, cornerRadius = CornerRadius(6f * d), alpha = 0.8f)
                 }.padding(start = 8.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
             )
         }
@@ -451,37 +414,10 @@ fun HomeScreen(data: AppData, pathOf: (Long) -> Flow<List<io.github.kotaooka.car
 private val AFTER_HOME = listOf(CAR_TOP, ENGINE_OPEN)
 
 @Composable
-private fun PlainGround(modifier: Modifier, centerY: Float) {
-    val c = CarTheme.colors
-    Canvas(modifier) {
-        drawRect(c.land)
-        val center = Offset(size.width / 2, centerY * density)
-        val light = if (c.dark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.75f)
-        drawRect(Brush.radialGradient(listOf(light, Color.Transparent), center, size.width * 0.75f))
-    }
-}
-
-@Composable
-private fun Veils(progress: () -> Float, header: Float, ground: Float, foot: Float) {
+private fun TopVeil(progress: () -> Float) {
     val c = CarTheme.colors
     Canvas(Modifier.fillMaxSize()) {
-        val p = progress()
-        val home = 1f - smooth(0.1f, 0.8f, p)
-        val open = smooth(0.3f, 0.9f, p)
-        if (home > 0f) {
-            drawRect(
-                Brush.verticalGradient(
-                    0f to c.bg, header - 0.02f to c.bg, header + 0.03f to c.bg.copy(alpha = 0.82f), header + 0.1f to c.bg.copy(alpha = 0.3f), header + 0.17f to Color.Transparent,
-                ),
-                alpha = home,
-            )
-            drawRect(
-                Brush.verticalGradient(
-                    ground - 0.09f to Color.Transparent, ground - 0.04f to c.bg.copy(alpha = 0.16f), ground to c.bg.copy(alpha = 0.52f), foot + 0.015f to c.bg.copy(alpha = 0.92f), foot + 0.045f to c.bg, 1f to c.bg,
-                ),
-                alpha = home,
-            )
-        }
+        val open = smooth(0.3f, 0.9f, progress())
         if (open > 0f) {
             drawRect(Brush.verticalGradient(0f to c.bg, 0.095f to c.bg.copy(alpha = 0.92f), 0.125f to c.bg.copy(alpha = 0.5f), 0.16f to Color.Transparent), alpha = open)
         }

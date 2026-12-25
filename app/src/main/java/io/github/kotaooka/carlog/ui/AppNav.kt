@@ -50,6 +50,7 @@ import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import io.github.kotaooka.carlog.drive.TripService
 import io.github.kotaooka.carlog.notify.DueNotifications
 import io.github.kotaooka.carlog.ui.car.PaintScreen
+import io.github.kotaooka.carlog.ui.car.PhotoScreen
 import io.github.kotaooka.carlog.ui.care.CareActions
 import io.github.kotaooka.carlog.ui.care.CareScreen
 import io.github.kotaooka.carlog.ui.charts.ChartsScreen
@@ -183,6 +184,7 @@ fun AppNav(vm: CarViewModel) {
                             items = { go("items") },
                             settings = { go("settings") },
                             meter = { go("meter") },
+                            photo = { go("photo") },
                             startTrip = {
                                 startTrip.launch(
                                     listOfNotNull(
@@ -195,7 +197,8 @@ fun AppNav(vm: CarViewModel) {
                             tell = tell,
                         )
                     }
-                    HomeScreen(data, vm::path, live, read, park, { park = false }, actions)
+                    val photo by vm.photo.collectAsStateWithLifecycle()
+                    HomeScreen(data, photo, vm::path, live, read, park, { park = false }, actions)
                 }
                 composable("care?id={id}", idArgument) { entry ->
                     CareScreen(
@@ -242,6 +245,10 @@ fun AppNav(vm: CarViewModel) {
                 }
                 composable("car") { CarLinkScreen(::back) }
                 composable("paint") { PaintScreen(LocalCarPaint.current, vm::setCarPaint, ::back) }
+                composable("photo") {
+                    val photo by vm.photo.collectAsStateWithLifecycle()
+                    PhotoScreen(photo, tell, ::back)
+                }
                 composable("licenses") { LicensesScreen(::back) }
                 composable("settings") {
                     SettingsScreen(
@@ -251,7 +258,7 @@ fun AppNav(vm: CarViewModel) {
                             car = { go("car") }, items = { go("items") }, clearTrips = { vm.clearTrips() },
                             export = { uri, paths -> vm.exportTo(uri, paths) }, import = { vm.readImport(it) },
                             confirmImport = { vm.confirmImport() }, cancelImport = { vm.cancelImport() },
-                            licenses = { go("licenses") }, paint = { go("paint") }, tell = tell, back = ::back,
+                            licenses = { go("licenses") }, paint = { go("paint") }, photo = { go("photo") }, tell = tell, back = ::back,
                         ),
                     )
                 }

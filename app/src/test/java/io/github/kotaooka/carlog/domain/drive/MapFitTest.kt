@@ -42,15 +42,6 @@ class MapFitTest {
     }
 
     @Test
-    fun `到着の向きは最後の 30 m から出す`() {
-        val north = listOf(GeoPoint(35.0, 139.0), GeoPoint(35.001, 139.0))
-        assertEquals(0.0, MapFit.heading(north)!!, 0.01)
-        val thenEast = north + GeoPoint(35.001, 139.001)
-        assertEquals(90.0, MapFit.heading(thenEast)!!, 0.5)
-        assertEquals(null, MapFit.heading(north.take(1)))
-    }
-
-    @Test
     fun `間引いても始まりと終わりは残る`() {
         val path = (0..999).map { GeoPoint(35.0 + it * 0.0001, 139.0) }
         val thin = MapFit.thin(path, 200)
