@@ -18,3 +18,5 @@
 
 ## 見本
 `mock.html?v=a|b|c&t=light|dark`。`node design/my-car/shoot.mjs` で撮る。写真は TTTNIS「Suzuki Swift Sport ZC33S」（CC0、https://commons.wikimedia.org/wiki/File:Suzuki_Swift_Sport_ZC33S.jpg ）。見本だけに使い、アプリには入れない。
+
+README と紹介ページの見本は、2026-12-26 に TTTNIS「2023 Toyota Prius Z HEV」（CC0、https://commons.wikimedia.org/wiki/File:2023_Toyota_Prius_Z_HEV.jpg ）の `sample.webp` に替えた（利用者が候補から選択）。

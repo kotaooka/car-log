@@ -20,7 +20,7 @@ def save(source, name, size, quality):
 
 
 def pictures():
-    save(ROOT / "design/my-car/photo.webp", "photo.webp", 1100, 82)
+    save(ROOT / "design/my-car/sample.webp", "photo.webp", 1100, 82)
     for name in PARTS:
         save(RES / f"drawable-nodpi/part_{name}.webp", f"part/{name}.webp", 640, 80)
 
