@@ -105,14 +105,14 @@ adb install -r (Get-ChildItem .\release\*.apk | Select-Object -First 1).FullName
 - Kotlin・Jetpack Compose・Room・WorkManager・CameraX・ML Kit・MapLibre Native。仕様は [SPEC.md](SPEC.md)、実装計画は [docs/plans/](docs/plans/)、デザインは [design/](design/)
 - テスト：`./gradlew test`
 - debug 版はアプリ名が「car-log 試作」で、Release の版とは別のアプリとして並べて入ります（データも別）
-- 紹介ページは `site/`。main に入ると GitHub Actions が GitHub Pages に出します。車の絵と書体は `python site/build.py` がアプリの素材と `design/car/`（車の絵）から作ります（Pillow・fonttools・brotli が要ります。文言を変えたら書体を作り直します）
+- 紹介ページは `site/`。main に入ると GitHub Actions が GitHub Pages に出します。部品の絵・見本の車の写真・書体は `python site/build.py` がアプリの素材と `design/my-car/sample.webp` から作ります（スマホの画面は `site/img/l`・`d` に置きます）（Pillow・fonttools・brotli が要ります。文言を変えたら書体を作り直します）
 - `version.properties` の版番号を上げた PR を main にマージすると、GitHub Actions が署名済み APK を Release に付けます
 
 ## ライセンス
 
 - アプリ：MIT（[LICENSE](LICENSE)）
-- 画面の見本に写っている車の写真：TTTNIS「[Suzuki Swift Sport ZC33S](https://commons.wikimedia.org/wiki/File:Suzuki_Swift_Sport_ZC33S.jpg)」（CC0）。アプリには入っていません
-- 「車の色」とウィジェットの車の絵：MMC Works の「[Generic Sport Coupé Car](https://sketchfab.com/3d-models/820a13c4831c41959ce75e6c2014e882)」（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使い、塗装・ガラス・照明・地面の影を変えて、画像に描き出したものです。実在の車種ではありません。紹介ページの車も同じで、ボンネットを開けた形とエンジンルームを足しています
+- README と紹介ページの画面の見本に写っている車の写真：TTTNIS「[2023 Toyota Prius Z HEV](https://commons.wikimedia.org/wiki/File:2023_Toyota_Prius_Z_HEV.jpg)」（[CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)）。アプリには入っていません。車のメーカーとこのアプリに関係はありません
+- 「車の色」とウィジェットの車の絵：MMC Works の「[Generic Sport Coupé Car](https://sketchfab.com/3d-models/820a13c4831c41959ce75e6c2014e882)」（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使い、塗装・ガラス・照明・地面の影を変えて、画像に描き出したものです。実在の車種ではありません
 - 整備の画面の部品の絵：`design/care-parts/parts.py` で形から作り、Blender で描き出したものです
 - 地図：[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)（ODbL）、[OpenMapTiles](https://openmaptiles.org/)、[OpenFreeMap](https://openfreemap.org/)。描画は [MapLibre Native](https://maplibre.org/)（BSD 2-Clause）
 - 書体：[M PLUS 1p](https://mplusfonts.github.io/) と [Overpass](https://overpassfont.org/)。どちらも SIL Open Font License 1.1。ライセンス文は `app/src/main/assets/licenses/` とアプリの「設定 → ライセンス」にあります

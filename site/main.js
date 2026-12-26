@@ -9,95 +9,9 @@ const store = {
   set(key, value) { try { value ? localStorage.setItem(key, value) : localStorage.removeItem(key); } catch { return; } },
 };
 
-const BRAND = ["#1b57cc", "#85acff", "#07152f"];
-const PAINTS = [
-  ["white", "ホワイト", [1.24, 1.25, 1.27], [1.05, 1.06, 1.08], "#f3f5f7", BRAND],
-  ["silver", "シルバー", [0.8, 0.83, 0.86], [0.6, 0.63, 0.66], "#b4bbc2", BRAND],
-  ["gray", "グレー", [0.27, 0.3, 0.33], [0.26, 0.29, 0.32], "#555d66", BRAND],
-  ["black", "ブラック", [0.03, 0.035, 0.045], [0.03, 0.04, 0.05], "#15181c", BRAND],
-  ["navy", "ネイビー", [0.04, 0.13, 0.36], [0.02, 0.12, 0.36], "#1a2f6b", ["#2a4596", "#a3b5f7", "#0b1433"]],
-  ["blue", "ブルー", [0.03, 0.31, 0.8], [0, 0.27, 0.72], "#1b57cc", BRAND],
-  ["green", "グリーン", [0.03, 0.36, 0.22], [0, 0.31, 0.18], "#0e6b46", ["#0e6b46", "#62cf9b", "#04200f"]],
-  ["brown", "ブラウン", [0.46, 0.29, 0.19], [0.42, 0.25, 0.15], "#7d4a29", ["#7d4a29", "#e0ac86", "#2a1406"]],
-  ["red", "レッド", [0.82, 0.04, 0.06], [0.72, 0, 0.02], "#c4142b", ["#b4162b", "#ff736e", "#34040a"]],
-  ["yellow", "イエロー", [1.14, 0.85, 0.08], [1.1, 0.76, 0.04], "#f5c426", ["#745600", "#f4ce52", "#261b00"]],
-].map(([id, name, light, dark, chip, tone]) => ({ id, name, light, dark, chip, tone }));
-let paint = PAINTS.find((p) => p.id === store.get("car-log-paint")) || PAINTS.find((p) => p.id === "blue");
-
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const isDark = () => (root.dataset.theme ? root.dataset.theme === "dark" : darkQuery.matches);
-
-const files = new Map();
-const fetchImage = (src) => new Promise((resolve, reject) => {
-  const image = new Image();
-  image.onload = () => resolve(image);
-  image.onerror = () => reject(new Error(src));
-  image.src = src;
-});
-const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-function file(name) {
-  const src = `img/${isDark() ? "d" : "l"}/${name}.webp`;
-  if (!files.has(src)) {
-    const job = fetchImage(src).catch(() => pause(600).then(() => fetchImage(src)));
-    job.catch(() => files.delete(src));
-    files.set(src, job);
-  }
-  return files.get(src);
-}
-
-async function painted(name) {
-  const [r, gr, b] = isDark() ? paint.dark : paint.light;
-  const [base, glow] = await Promise.all([file(name), file(`${name}g`)]);
-  const w = base.naturalWidth, h = base.naturalHeight, out = document.createElement("canvas");
-  out.width = w;
-  out.height = h;
-  const g = out.getContext("2d", { willReadFrequently: true });
-  g.drawImage(glow, 0, 0, w, h);
-  const light = g.getImageData(0, 0, w, h).data;
-  g.clearRect(0, 0, w, h);
-  g.drawImage(base, 0, 0);
-  const image = g.getImageData(0, 0, w, h), px = image.data;
-  for (let i = 0; i < px.length; i += 4) {
-    const v = light[i];
-    if (v < 3 || !px[i + 3]) continue;
-    const k = (v * 255) / px[i + 3];
-    px[i] += k * r;
-    px[i + 1] += k * gr;
-    px[i + 2] += k * b;
-  }
-  g.putImageData(image, 0, 0);
-  return out;
-}
-
-const quiet = (job) => job.catch(() => undefined);
-const COUNT = 18;
-let frames = [], turn = 0;
-async function loadFrames() {
-  const mine = ++turn, next = [], first = await painted("t00");
-  if (mine !== turn) return;
-  next[0] = first;
-  frames = next;
-  shown = null;
-  wake();
-  $("car").classList.add("ready");
-  if (!root.classList.contains("live")) return;
-  const order = [...Array(COUNT - 1).keys()].map((i) => i + 1).sort((a, b) => (a % 4 ? 1 : 0) - (b % 4 ? 1 : 0) || a - b);
-  for (const i of order) {
-    const image = await quiet(painted(`t${String(i).padStart(2, "0")}`));
-    if (mine !== turn) return;
-    if (image) next[i] = image;
-    wake();
-    await pause(0);
-  }
-}
-function frame(i) {
-  for (let d = 0; d < COUNT; d++) {
-    if (frames[i - d]) return frames[i - d];
-    if (frames[i + d]) return frames[i + d];
-  }
-  return null;
-}
 
 const smooth = (points) => {
   const at = (i) => points[clamp(i, 0, points.length - 1)], out = [];
@@ -154,40 +68,44 @@ const MAP = (() => {
   return { minor, major, water, river, parks, route: trace(ROUTE) };
 })();
 
-const stage = $("stage"), pin = stage.querySelector(".pin"), map = $("map"), ink = map.getContext("2d"), shot = $("shot"), brush = shot.getContext("2d"), car = $("car");
-const hero = $("hero"), paints = $("paints"), trip = $("trip"), steps = [...$("steps").children], odo = $("odo");
+const stage = $("stage"), pin = stage.querySelector(".pin"), map = $("map"), ink = map.getContext("2d"), phone = $("phone");
+const hero = $("hero"), attempt = $("try"), trip = $("trip"), steps = [...$("steps").children], odo = $("odo");
 const colors = {};
-let view = {}, shown = null, now = 0, goal = 0, ticking = false;
+let view = {}, now = 0, goal = 0, ticking = false;
 
 function readColors() {
   const css = getComputedStyle(root);
   for (const k of ["land", "park", "water", "minor", "major", "casing", "accent"]) colors[k] = css.getPropertyValue(`--${k}`).trim();
 }
 
+const words = () => hero.lastElementChild.offsetTop + hero.lastElementChild.offsetHeight - hero.firstElementChild.offsetTop;
+
 function measure() {
-  const w = pin.clientWidth, h = root.classList.contains("live") ? pin.clientHeight : Math.max(innerHeight, 620), narrow = w <= 900;
-  const size = narrow ? Math.min(w * 1.22, h * 0.72, 760) : Math.min(w * 0.6, h * 1.08, 1060);
-  const cx = narrow ? w * 0.5 : w * 0.71, cy = narrow ? h * 0.665 : h * 0.55;
+  const live = root.classList.contains("live"), w = pin.clientWidth, h = live ? pin.clientHeight : Math.max(innerHeight, 620), narrow = w <= 900;
+  const cx = narrow ? w * 0.5 : w * 0.73, cy = narrow ? h * 0.665 : h * 0.55;
+  const top = narrow ? hero.offsetTop + hero.firstElementChild.offsetTop + words() + 20 : 84;
+  const wide = narrow ? Math.min(w * 0.64, 300, live ? Math.max(((h - top - 104) / 0.57) * 0.45, 150) : 300) : Math.min((h - top - 28) * 0.45, w * 0.34, 380);
+  const tall = wide / 0.45, py = narrow ? top + tall / 2 : top + (h - top - 28) / 2;
   const reach = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy)) * 1.28;
   const side = Math.round(reach * 2), dpr = Math.min(devicePixelRatio || 1, 1.5, 2400 / side);
-  view = { size, cx, cy, side, dpr, narrow, zoom: narrow ? 0.8 : 1.12 };
+  view = { cx, cy, py, wide, tall, side, dpr, narrow, zoom: narrow ? 0.8 : 1.12 };
   map.width = map.height = Math.round(side * dpr);
   map.style.width = map.style.height = `${side}px`;
   map.style.display = "block";
   map.style.left = `${cx - side / 2}px`;
   map.style.top = `${cy - side / 2}px`;
-  root.style.setProperty("--size", `${size}px`);
+  root.style.setProperty("--wide", `${wide}px`);
+  root.style.setProperty("--stage", `${Math.max(h, narrow ? top + tall + 130 : 0)}px`);
   root.style.setProperty("--cx", `${cx}px`);
 }
 
-const NOSE = (52 * Math.PI) / 180;
-function drawMap(d) {
+function drawMap(d, spot) {
   const { side, dpr, zoom } = view, [x, y] = along(d), a = along(d - 70), b = along(d + 70);
   ink.setTransform(dpr, 0, 0, dpr, 0, 0);
   ink.fillStyle = colors.land;
   ink.fillRect(0, 0, side, side);
   ink.translate(side / 2, side / 2);
-  ink.rotate(NOSE - Math.atan2(b[1] - a[1], b[0] - a[0]));
+  ink.rotate(-Math.PI / 2 - Math.atan2(b[1] - a[1], b[0] - a[0]));
   ink.scale(zoom, zoom);
   ink.translate(-x, -y);
   ink.lineCap = ink.lineJoin = "round";
@@ -202,16 +120,21 @@ function drawMap(d) {
   stroke(MAP.route, colors.casing, 31);
   MAP.major.forEach((p) => stroke(p, colors.major, 27));
   stroke(MAP.route, colors.major, 27);
-  if (d < 1) return;
-  ink.setLineDash([d, TOTAL * 2]);
-  stroke(MAP.route, colors.accent, 12);
-  ink.setLineDash([]);
+  if (d >= 1) {
+    ink.setLineDash([d, TOTAL * 2]);
+    stroke(MAP.route, colors.accent, 12);
+    ink.setLineDash([]);
+    dot(0, 0, 15, 8, colors.major, colors.accent);
+  }
+  if (spot > 0) dot(x, y, 19 * spot, 7 * spot, colors.accent, colors.major);
+}
+function dot(x, y, r, line, inside, outside) {
   ink.beginPath();
-  ink.arc(0, 0, 15, 0, 7);
-  ink.fillStyle = colors.major;
+  ink.arc(x, y, r, 0, 7);
+  ink.fillStyle = inside;
   ink.fill();
-  ink.lineWidth = 8;
-  ink.strokeStyle = colors.accent;
+  ink.lineWidth = line;
+  ink.strokeStyle = outside;
   ink.stroke();
 }
 
@@ -219,28 +142,22 @@ const fade = (el, v) => { el.style.opacity = v; el.style.visibility = v > 0.01 ?
 const RANGES = [[0.22, 0.5], [0.55, 0.74], [0.8, 2]];
 
 function draw(p) {
-  const live = root.classList.contains("live"), { size, cx, cy, narrow } = view;
-  const t = live ? ease(part(p, 0.05, 0.34)) : 0, go = live ? ease(part(p, 0.34, 0.93)) : 0, scale = mix(1, narrow ? 0.46 : 0.4, t);
-  drawMap(go * TOTAL);
+  const live = root.classList.contains("live"), { cx, cy, py, wide, tall } = view;
+  const t = live ? ease(part(p, 0.03, 0.3)) : 0, go = live ? ease(part(p, 0.3, 0.93)) : 0, scale = mix(1, 0.05, t);
+  drawMap(go * TOTAL, live ? ease(part(t, 0.6, 1)) : 0);
   map.style.transform = `rotateX(${mix(64, 0, t)}deg)`;
-  const image = frame(Math.round(t * (COUNT - 1)));
-  if (image && image !== shown) {
-    brush.clearRect(0, 0, shot.width, shot.height);
-    brush.imageSmoothingQuality = "high";
-    brush.drawImage(image, 0, 0, shot.width, shot.height);
-    shown = image;
-  }
-  car.style.transform = `translate(${cx - (size * scale) / 2}px, ${cy - (size * scale) / 2}px) scale(${scale})`;
+  phone.style.transform = `translate(${cx - (wide * scale) / 2}px, ${mix(py, cy, t) - (tall * scale) / 2}px) scale(${scale})`;
+  fade(phone, 1 - part(t, 0.72, 0.96));
   if (!live) return;
   const out = 1 - part(p, 0.03, 0.12);
   fade(hero, out);
-  fade(paints, out);
+  fade(attempt, out);
   fade(trip, part(p, 0.13, 0.2));
   steps.forEach((li, i) => {
     const [from, to] = RANGES[i];
     fade(li, Math.min(part(p, from - 0.05, from), 1 - part(p, to, to + 0.04)));
   });
-  odo.textContent = (48671.1 + 6.9 * go).toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  odo.textContent = (48678 + 6.9 * go).toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 function tick() {
@@ -262,75 +179,68 @@ function onScroll() {
 }
 
 function arrange() {
-  root.classList.toggle("live", !calm.matches);
-  for (const el of [hero, paints, trip, ...steps]) el.removeAttribute("style");
+  root.classList.toggle("live", innerHeight >= 660 && !calm.matches);
+  for (const el of [hero, attempt, trip, ...steps]) el.removeAttribute("style");
   measure();
   onScroll();
   now = goal;
   wake();
 }
 
-const PARTS = {
-  engine: ["エンジンオイル", "あと 6か月"],
-  battery: ["バッテリー", "あと 15か月"],
-  wiper: ["ワイパーブレード", "あと 76日"],
-  cabin: ["エアコンフィルター", "あと 14,058 km"],
-  tire: ["タイヤ", "あと 42か月"],
-};
-let chosen = "engine", asked = 0, near = false;
-function put(canvas, image) {
-  const g = canvas.getContext("2d");
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  g.drawImage(image, 0, 0, canvas.width, canvas.height);
-}
-async function showPart() {
-  const mine = ++asked, [name, left] = PARTS[chosen];
+const LEFT = { oil: 50, cabinfilter: 94, battery: 58, wiper: 19, pressure: 83 };
+const ARC = 74.8, marks = $("marks");
+function showPart(button) {
+  const [name, rest] = [...button.children].map((s) => s.textContent), id = button.dataset.part;
+  marks.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === button));
   $("part-name").textContent = name;
-  $("part-left").textContent = left;
-  $("marks").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.part === chosen));
-  if (!near) return;
-  const image = await painted(chosen);
-  if (mine === asked) put($("part"), image);
+  $("part-left").textContent = rest;
+  $("part").src = `img/part/${id}.webp`;
+  $("arc").style.strokeDasharray = `${(ARC * LEFT[id]) / 100} 100`;
 }
-async function showTop() {
-  if (!near) return;
-  const mine = paint, dark = isDark(), image = await painted("top");
-  if (mine === paint && dark === isDark()) put($("top"), image);
-}
-$("marks").addEventListener("click", (e) => {
+marks.addEventListener("click", (e) => {
   const b = e.target.closest("button");
-  if (!b) return;
-  chosen = b.dataset.part;
-  quiet(showPart());
+  if (b) showPart(b);
 });
 new IntersectionObserver((seen, self) => {
   if (!seen.some((s) => s.isIntersecting)) return;
   self.disconnect();
-  near = true;
-  quiet(showTop());
-  quiet(showPart());
+  for (const id of Object.keys(LEFT)) new Image().src = `img/part/${id}.webp`;
 }, { rootMargin: "600px" }).observe($("care"));
 
+const photo = $("photo"), sample = photo.getAttribute("src"), sampleAlt = photo.alt, note = $("try-note"), promise = note.textContent;
+let mine = "", asked = 0;
+function putPhoto(src, alt) {
+  photo.src = src;
+  photo.alt = alt;
+  if (mine) URL.revokeObjectURL(mine);
+  mine = src === sample ? "" : src;
+  $("reset").hidden = !mine;
+}
+$("file").addEventListener("change", async (e) => {
+  const chosen = e.target.files[0], turn = ++asked;
+  e.target.value = "";
+  if (!chosen) return;
+  const src = URL.createObjectURL(chosen), image = new Image();
+  image.src = src;
+  const ok = await image.decode().then(() => true, () => false);
+  if (!ok || turn !== asked) {
+    URL.revokeObjectURL(src);
+    if (turn === asked) note.textContent = "この写真は開けませんでした。JPEG か PNG の写真を選んでください。";
+    return;
+  }
+  putPhoto(src, "選んだ車の写真");
+  note.textContent = promise;
+});
+$("reset").addEventListener("click", () => {
+  asked++;
+  putPhoto(sample, sampleAlt);
+  note.textContent = promise;
+  $("file").focus();
+});
+
 function repaint() {
-  const [light, dark, onDark] = paint.tone, night = isDark(), yellow = paint.id === "yellow" && !night;
-  root.style.setProperty("--accent", night ? dark : light);
-  root.style.setProperty("--fill", yellow ? "#f5c426" : night ? dark : light);
-  root.style.setProperty("--on-fill", yellow ? "#241a00" : night ? onDark : "#fff");
-  $("paint-name").textContent = paint.name;
   readColors();
   wake();
-  quiet(loadFrames());
-  quiet(showTop());
-  quiet(showPart());
-}
-for (const p of PAINTS) {
-  const label = document.createElement("label"), input = document.createElement("input"), chip = document.createElement("i");
-  Object.assign(input, { type: "radio", name: "paint", value: p.id, checked: p === paint });
-  input.setAttribute("aria-label", p.name);
-  input.addEventListener("change", () => { paint = p; store.set("car-log-paint", p.id); repaint(); });
-  chip.style.setProperty("--c", p.chip);
-  label.append(input, chip);
-  paints.append(label);
 }
 
 const MODES = [["", "端末に合わせる"], ["light", "ライト"], ["dark", "ダーク"]];
@@ -355,11 +265,11 @@ let width = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth === width && view.narrow) return;
   width = innerWidth;
-  measure();
-  onScroll();
-  wake();
+  arrange();
 });
 
 nameTheme();
+readColors();
 arrange();
-repaint();
+phone.classList.add("ready");
+document.fonts.ready.then(arrange);

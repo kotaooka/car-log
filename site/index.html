@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://kotaooka.github.io/car-log/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="青い車と「乗れば残り、撮れば記録になる」の見出し">
+<meta property="og:image:alt" content="「乗れば残り、撮れば記録になる」の見出しと、車の写真を入れたホーム画面">
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
@@ -23,14 +23,14 @@
 <script>
 try { var t = localStorage.getItem("car-log-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
 document.documentElement.classList.add("js");
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("live");
+if (innerHeight >= 660 && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("live");
 </script>
 <link rel="preload" href="fonts/mplus1p-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/mplus1p-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#fuel">車の場面を飛ばす</a>
+<a class="skip" href="#fuel">走行の場面を飛ばす</a>
 <header class="bar">
 <a class="brand" href="./"><img src="img/icon.svg" width="36" height="36" alt="">car-log</a>
 <nav aria-label="ページ内">
@@ -41,13 +41,13 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
 </header>
 
 <main>
-<section class="stage" id="stage" aria-label="車と走行の記録">
+<section class="stage" id="stage" aria-label="ホーム画面と走行の記録">
 <div class="pin">
 <div class="ground" aria-hidden="true"><canvas id="map"></canvas></div>
 <div class="haze" aria-hidden="true"></div>
-<div class="car" id="car" aria-hidden="true">
-<picture><source media="(prefers-color-scheme: dark)" srcset="img/d/hero.webp"><img src="img/l/hero.webp" width="1100" height="1100" alt="" fetchpriority="high"></picture>
-<canvas id="shot" width="1100" height="1100"></canvas>
+<div class="phone" id="phone">
+<img class="only-l" src="img/l/home.webp" width="720" height="1600" alt="ホーム画面。総走行距離 48,678 km、燃費 12.7 km/L、車検まで 35 日、走れる距離 648 km"><img class="only-d" src="img/d/home.webp" width="720" height="1600" alt="ホーム画面。総走行距離 48,678 km、燃費 12.7 km/L、車検まで 35 日、走れる距離 648 km">
+<div class="photo"><img id="photo" src="img/photo.webp" width="1100" height="505" alt="見本の車の写真" fetchpriority="high"></div>
 </div>
 <div class="hero" id="hero">
 <h1>乗れば残り、<br>撮れば記録になる</h1>
@@ -55,11 +55,12 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
 <p class="actions"><a class="button" href="https://github.com/kotaooka/car-log/releases/latest">APK をダウンロード</a><a class="plain" href="#start">使い始める手順</a></p>
 <p class="note">Android 9 以降、無料、広告なし</p>
 </div>
-<fieldset class="paints" id="paints">
-<legend>車の色<span id="paint-name">ブルー</span></legend>
-</fieldset>
+<div class="try" id="try">
+<div class="pick"><input type="file" id="file" accept="image/*" aria-describedby="try-note"><label for="file">自分の車の写真で見てみる</label><button type="button" id="reset" hidden>見本に戻す</button></div>
+<p class="note" id="try-note" role="status">選んだ写真はどこにも送りません。</p>
+</div>
 <div class="trip" id="trip">
-<p class="odo"><b id="odo">48,671.1</b> km<span>総走行距離</span></p>
+<p class="odo"><b id="odo">48,678.0</b> km<span>総走行距離</span></p>
 <ol class="steps" id="steps">
 <li><h2>車とつながると、<br>記録が始まる</h2><p>車の Bluetooth を 1 回登録すれば、アプリを開かなくても走行を記録します。</p></li>
 <li><h2>距離も道も、<br>そのまま残る</h2><p>走った分だけ総走行距離も進みます。出発地と到着地は町名で出ます。</p></li>
@@ -104,21 +105,24 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
 <div class="wrap">
 <div class="words">
 <h2>整備の時期を、車の上で見る</h2>
-<p>部位を押すと、次の時期までの残りが出ます。「何 km ごと」と「何か月ごと」の早く来る方で数え、最近の走り方から「1月中旬ごろ」のように見込みます。</p>
+<p>部位を押すと、その部品の絵と、次の時期までの残りが出ます。「何 km ごと」と「何か月ごと」の早く来る方で数え、最近の走り方から「1月中旬ごろ」のように見込みます。</p>
 <p>時期が近づくと通知します。</p>
 </div>
 <div class="bay">
-<div class="top"><canvas id="top" width="520" height="1079" role="img" aria-label="真上から見た車"></canvas>
-<div class="marks" id="marks">
-<button type="button" data-part="engine" style="--x:50%;--y:17%" aria-pressed="true"><span>エンジンオイル</span></button>
-<button type="button" data-part="battery" style="--x:66%;--y:25%" aria-pressed="false"><span>バッテリー</span></button>
-<button type="button" data-part="wiper" style="--x:36%;--y:36%" aria-pressed="false"><span>ワイパーブレード</span></button>
-<button type="button" data-part="cabin" style="--x:60%;--y:47%" aria-pressed="false"><span>エアコンフィルター</span></button>
-<button type="button" data-part="tire" style="--x:17%;--y:24%" aria-pressed="false"><span>タイヤ</span></button>
-</div>
+<div class="top" id="marks" role="group" aria-label="真上から見た車と、部位ごとの残り">
+<svg viewBox="-215 -250 430 500" aria-hidden="true">
+<g transform="scale(1.17) translate(-100 -215)"><rect class="wheel" x="17" y="65" width="10" height="50" rx="4"/><rect class="wheel" x="173" y="65" width="10" height="50" rx="4"/><rect class="wheel" x="16" y="305" width="10" height="50" rx="4"/><rect class="wheel" x="174" y="305" width="10" height="50" rx="4"/><path class="glass" d="M24 126l-10 6v12l11-2zM176 126l10 6v12l-11-2z"/><path class="body" d="M100 12c34 0 62 10 70 34 6 20 6 44 6 72l2 190c0 34-2 66-8 84-8 20-36 26-70 26s-62-6-70-26c-6-18-8-50-8-84l2-190c0-28 0-52 6-72C38 22 66 12 100 12z"/><path class="seam" d="M33 158l11 40v116l-11 38M167 158l-11 40v116l11 38M27 250h17M156 250h17M60 26c-9 30-14 62-16 92M140 26c9 30 14 62 16 92M52 146l40 18M104 144l40 16"/><path class="glass" d="M36 140c18-12 40-18 64-18s46 6 64 18l-14 48c-14-6-32-9-50-9s-36 3-50 9zM50 330c14 6 32 9 50 9s36-3 50-9l12 34c-18 8-38 12-62 12s-44-4-62-12z"/><path class="glass thin" d="M35 44c5-11 13-16 24-18l-5 17zM165 44c-5-11-13-16-24-18l5 17zM31 380l5 18 21 7-5-15zM169 380l-5 18-21 7 5-15z"/><path class="edge" d="M100 12c34 0 62 10 70 34 6 20 6 44 6 72l2 190c0 34-2 66-8 84-8 20-36 26-70 26s-62-6-70-26c-6-18-8-50-8-84l2-190c0-28 0-52 6-72C38 22 66 12 100 12z"/></g>
+<g class="lead"><path d="M-215 -168H-38L-20 -150"/><circle cx="-20" cy="-150" r="4"/><path d="M-215 -56H-72L-38 -22"/><circle cx="-38" cy="-22" r="4"/><path d="M215 -168H68L50 -150"/><circle cx="50" cy="-150" r="4"/><path d="M215 -80H86L62 -56"/><circle cx="62" cy="-56" r="4"/><path d="M215 144H99"/><circle cx="99" cy="144" r="4"/></g>
+</svg>
+<button type="button" class="l" data-part="oil" style="--y:16.4%" aria-pressed="true"><span>エンジン<wbr>オイル</span><span class="rest">あと <b>6</b>か月</span></button>
+<button type="button" class="l" data-part="cabinfilter" style="--y:38.8%" aria-pressed="false"><span>エアコン<wbr>フィルター</span><span class="rest">あと <b>14,058</b>km</span></button>
+<button type="button" class="r" data-part="battery" style="--y:16.4%" aria-pressed="false"><span>バッテリー</span><span class="rest">あと <b>14</b>か月</span></button>
+<button type="button" class="r" data-part="wiper" style="--y:34%" aria-pressed="false"><span>ワイパー<wbr>ブレード</span><span class="rest">あと <b>69</b>日</span></button>
+<button type="button" class="r" data-part="pressure" style="--y:78.8%" aria-pressed="false"><span>タイヤ空気圧</span><span class="rest">あと <b>25</b>日</span></button>
 </div>
 <div class="detail">
-<canvas id="part" width="760" height="760" aria-hidden="true"></canvas>
+<div class="dial"><svg viewBox="0 0 360 360" aria-hidden="true"><circle class="track" cx="180" cy="180" r="172" pathLength="100"/><circle class="arc" id="arc" cx="180" cy="180" r="172" pathLength="100"/></svg>
+<img id="part" src="img/part/oil.webp" width="640" height="640" alt="" loading="lazy"></div>
 <div aria-live="polite"><h3 id="part-name">エンジンオイル</h3><p class="left" id="part-left">あと 6か月</p></div>
 </div>
 </div>
@@ -140,6 +144,9 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
 <li><b>走れる距離</b>タンクの容量を入れると、燃費から推定します</li>
 <li><b>書き出しと読み込み</b>全部の記録をファイルに残し、機種変更先へ移せます</li>
 <li><b>Bluetooth の無い車</b>走行の一覧から、手で記録を始められます</li>
+<li><b>メーターの撮影</b>離れた所からでも、拡大して数字を大きく写せます</li>
+<li><b>車の色</b>10 色から選ぶと、ボタンや地図の線の色も変わります</li>
+<li><b>気づき</b>燃費の落ち込みや燃料の残りを、あるときだけ知らせます</li>
 </ul>
 </section>
 
@@ -160,7 +167,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentEl
 
 <footer class="wrap">
 <p><a href="https://github.com/kotaooka/car-log">GitHub リポジトリ</a><a href="https://github.com/kotaooka/car-log/issues">不具合の報告</a><span>v{{VERSION}}</span></p>
-<p class="note">アプリは MIT ライセンスです。車の絵は MMC Works の「<a href="https://sketchfab.com/3d-models/820a13c4831c41959ce75e6c2014e882">Generic Sport Coupé Car</a>」（<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>）の塗装・ガラス・照明などを変え、画像に描き出したものです。実在の車種ではありません。画面の地図は <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>、OpenMapTiles、OpenFreeMap。書体は M PLUS 1p と Overpass（SIL Open Font License 1.1：<a href="fonts/mplus1p-OFL.txt">M PLUS 1p</a>、<a href="fonts/overpass-OFL.txt">Overpass</a>）。</p>
+<p class="note">アプリは MIT ライセンスです。見本の車の写真は TTTNIS「<a href="https://commons.wikimedia.org/wiki/File:2023_Toyota_Prius_Z_HEV.jpg">2023 Toyota Prius Z HEV</a>」（<a href="https://creativecommons.org/publicdomain/zero/1.0/deed.ja">CC0</a>）で、車のメーカーとこのアプリに関係はありません。画面の地図は <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>、OpenMapTiles、OpenFreeMap。書体は M PLUS 1p と Overpass（SIL Open Font License 1.1：<a href="fonts/mplus1p-OFL.txt">M PLUS 1p</a>、<a href="fonts/overpass-OFL.txt">Overpass</a>）。</p>
 </footer>
 <script src="main.js" defer></script>
 </body>
