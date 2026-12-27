@@ -33,6 +33,21 @@ class RecordHealthTest {
         assertEquals(Trouble.LOCATION_OFF, RecordHealth.of(fine.copy(locationOn = false, missed = true)))
 
     @Test
+    fun すぐに切れたつながりだけを無かったことにする() {
+        assertEquals(true, RecordHealth.brief(linkedAtMs = 1_000_000, lostAtMs = 1_029_999))
+        assertEquals(false, RecordHealth.brief(linkedAtMs = 1_000_000, lostAtMs = 1_030_000))
+        assertEquals(false, RecordHealth.brief(linkedAtMs = 1_000_000, lostAtMs = null))
+    }
+
+    @Test
+    fun 直せる原因で始められなかったときは止められたことにしない() {
+        assertEquals(false, RecordHealth.blocked(Trouble.ALWAYS))
+        assertEquals(false, RecordHealth.blocked(Trouble.LOCATION_OFF))
+        assertEquals(true, RecordHealth.blocked(Trouble.MISSED))
+        assertEquals(true, RecordHealth.blocked(null))
+    }
+
+    @Test
     fun 始められなかった知らせは30秒待ってから出す() {
         assertEquals(false, RecordHealth.missed(missedAtMs = 0, nowMs = 1_000_000, recording = false))
         assertEquals(false, RecordHealth.missed(missedAtMs = 1_000_000, nowMs = 1_029_999, recording = false))

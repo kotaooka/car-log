@@ -132,6 +132,14 @@ class BackupCodecTest {
     }
 
     @Test
+    fun `流しながら読んでも同じ内容になり、途中で切れたファイルは断る`() {
+        val bytes = BackupCodec.encode(second.copy(drive = drive), "").toByteArray()
+        assertEquals(second.copy(drive = drive), (BackupCodec.decode { bytes.inputStream() } as BackupResult.Ok).snapshot)
+        assertEquals(BackupResult.Error(BackupCodec.MSG_BROKEN), BackupCodec.decode { bytes.copyOf(bytes.size - 20).inputStream() })
+        assertEquals(BackupResult.Error(BackupCodec.MSG_BROKEN), BackupCodec.decode { ByteArray(0).inputStream() })
+    }
+
+    @Test
     fun `3 版は新しい版として断る`() {
         assertEquals(BackupResult.Error(BackupCodec.MSG_NEWER), BackupCodec.decode("""{"app":"io.github.kotaooka.carlog","formatVersion":3}"""))
     }

@@ -31,6 +31,7 @@ import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -40,15 +41,18 @@ class AutoBackup(private val context: Context, private val repository: Repositor
     private val settings = repository.settings
     private val lock = Mutex()
 
-    enum class Done { SAVED, SAME, EMPTY, OFF, RETRY, FAILED }
+    enum class Done { SAVED, SAME, EMPTY, OFF, RETRY, FAILED, TAKEN }
 
     suspend fun content(everything: Boolean): Snapshot {
         val s = repository.snapshot()
         return if (everything) s.copy(drive = drive.snapshot(), photo = photos.pack()) else s
     }
 
-    suspend fun choose(uri: Uri, everything: Boolean): Done? = withContext(Dispatchers.IO) {
+    suspend fun <T> hold(work: suspend () -> T): T = lock.withLock { work() }
+
+    suspend fun choose(uri: Uri, everything: Boolean, overwrite: Boolean): Done? = withContext(Dispatchers.IO) {
         lock.withLock {
+            if (!overwrite && BackupRule.askFirst(settings.autoBackup.value, uri.toString(), filled(uri))) return@withContext Done.TAKEN
             try {
                 resolver.takePersistableUriPermission(uri, FLAGS)
             } catch (e: SecurityException) {
@@ -75,7 +79,7 @@ class AutoBackup(private val context: Context, private val repository: Repositor
 
     suspend fun run(again: Boolean = false, attempt: Int = BackupRule.TRIES - 1): Done = withContext(Dispatchers.IO) {
         lock.withLock {
-            val state = settings.autoBackup.value ?: return@withLock Done.OFF
+            var state = settings.autoBackup.value ?: return@withLock Done.OFF
             val uri = state.uri.toUri()
             val draft = File(context.cacheDir, DRAFT)
             try {
@@ -86,6 +90,8 @@ class AutoBackup(private val context: Context, private val repository: Repositor
                     return@withLock Done.SAME
                 }
                 draft.outputStream().buffered().use { BackupCodec.write(s, LocalDateTime.now().withNano(0).toString(), it) }
+                state = state.copy(print = null)
+                settings.setAutoBackup(state)
                 write(draft, uri)
                 settle(state.copy(name = nameOf(uri), savedAtMs = System.currentTimeMillis(), print = s.hashCode(), problem = null))
                 Done.SAVED
@@ -119,7 +125,7 @@ class AutoBackup(private val context: Context, private val repository: Repositor
         Alerts.clear(context, Alerts.BACKUP)
     }
 
-    private fun write(from: File, uri: Uri) {
+    private suspend fun write(from: File, uri: Uri) {
         val out = try {
             resolver.openOutputStream(uri, "wt")
         } catch (e: FileNotFoundException) {
@@ -130,12 +136,16 @@ class AutoBackup(private val context: Context, private val repository: Repositor
             resolver.openOutputStream(uri, "w")
         } ?: throw FileNotFoundException("no stream")
         out.use { to -> from.inputStream().use { it.copyTo(to) } }
-        val back = try {
-            resolver.openInputStream(uri)
-        } catch (e: IOException) {
-            null
-        } ?: return
-        if (!back.buffered().use { a -> from.inputStream().buffered().use { b -> same(a, b) } }) throw IOException("written file differs")
+        repeat(LOOKS) {
+            val back = try {
+                resolver.openInputStream(uri)
+            } catch (e: IOException) {
+                null
+            } ?: return
+            if (back.buffered().use { a -> from.inputStream().buffered().use { b -> same(a, b) } }) return
+            delay(LOOK_AGAIN_MS)
+        }
+        throw IOException("written file differs")
     }
 
     private fun same(a: InputStream, b: InputStream): Boolean {
@@ -145,6 +155,8 @@ class AutoBackup(private val context: Context, private val repository: Repositor
             if (x < 0) return true
         }
     }
+
+    private fun filled(uri: Uri): Boolean = runCatching { resolver.openInputStream(uri)?.use { it.read() >= 0 } }.getOrNull() == true
 
     private fun there(uri: Uri): Boolean = resolver.query(uri, null, null, null, null)?.use { it.moveToFirst() } == true
 
@@ -164,6 +176,8 @@ class AutoBackup(private val context: Context, private val repository: Repositor
 
     companion object {
         const val FILE_NAME = "car-log-backup.json"
+        private const val LOOKS = 3
+        private const val LOOK_AGAIN_MS = 2_000L
         private const val DRAFT = "auto-backup.json"
         private const val WORK = "auto-backup"
         private const val FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

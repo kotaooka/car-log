@@ -74,7 +74,7 @@ class TripService : LifecycleService() {
         val action = intent?.action
         received = startId
         if (!goForeground() && tripId == null) {
-            if (!prefs(this).getBoolean(KEY_MANUAL, false)) miss(this)
+            if (action == ACTION_CONNECTED && !prefs(this).getBoolean(KEY_MANUAL, false)) miss(this)
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -101,6 +101,7 @@ class TripService : LifecycleService() {
         tripId = store.open(now)
         _recording.value = true
         prefs(this).edit { remove(KEY_MISSED) }
+        if (CarLink(this).trouble() == null) Alerts.clear(this, Alerts.RECORD)
         store.log("記録を始めました")
         listen()
     }
@@ -259,6 +260,7 @@ class TripService : LifecycleService() {
         const val MANUAL = "手動"
         private const val KEY_MANUAL = "startedByHand"
         private const val KEY_LOST = "lostAtMs"
+        private const val KEY_LINKED = "linkedAtMs"
         private const val KEY_MISSED = "missedAtMs"
         private const val ACTION_CONNECTED = "io.github.kotaooka.carlog.CONNECTED"
         private const val ACTION_DISCONNECTED = "io.github.kotaooka.carlog.DISCONNECTED"
@@ -286,7 +288,7 @@ class TripService : LifecycleService() {
         private fun intent(context: Context, action: String) = Intent(context, TripService::class.java).setAction(action)
 
         private fun miss(context: Context) {
-            prefs(context).edit { putLong(KEY_MISSED, System.currentTimeMillis()) }
+            if (RecordHealth.blocked(CarLink(context).trouble())) prefs(context).edit { putLong(KEY_MISSED, System.currentTimeMillis()) }
             MissedCheck.later(context)
         }
 
@@ -295,7 +297,7 @@ class TripService : LifecycleService() {
         fun forgetMissed(context: Context) = prefs(context).edit { remove(KEY_MISSED) }
 
         fun troubleAfterWait(context: Context): Trouble? {
-            if (lostAt(context) != null) {
+            if (RecordHealth.brief(prefs(context).getLong(KEY_LINKED, 0), lostAt(context))) {
                 forgetMissed(context)
                 return null
             }
@@ -307,6 +309,7 @@ class TripService : LifecycleService() {
             store.log("つながった知らせ：$source")
             prefs(context).edit {
                 remove(KEY_LOST)
+                putLong(KEY_LINKED, System.currentTimeMillis())
                 if (!recording.value) putBoolean(KEY_MANUAL, source == MANUAL)
             }
             if (source != MANUAL && CarLink(context).trouble() != null) MissedCheck.later(context)

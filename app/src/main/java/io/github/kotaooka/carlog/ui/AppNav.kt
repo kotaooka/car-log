@@ -268,7 +268,8 @@ fun AppNav(vm: CarViewModel) {
                 composable("backup") {
                     val backup by vm.backup.collectAsStateWithLifecycle()
                     val busy by vm.backingUp.collectAsStateWithLifecycle()
-                    BackupScreen(backup, data.today, busy, BackupActions({ uri, all -> vm.chooseBackup(uri, all) }, { vm.setBackupEverything(it) }, { vm.backupNow() }, { vm.stopBackup() }, tell, ::back))
+                    val overwriting by vm.overwriting.collectAsStateWithLifecycle()
+                    BackupScreen(backup, data.today, busy, overwriting, BackupActions({ uri, all, over -> vm.chooseBackup(uri, all, over) }, vm::keepOldBackup, { vm.setBackupEverything(it) }, { vm.backupNow() }, { vm.stopBackup() }, tell, ::back))
                 }
                 composable("color") { ColorScreen(LocalAppColor.current, vm::setAppColor, ::back) }
                 composable("photo") {

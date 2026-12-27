@@ -123,7 +123,7 @@ class Settings(context: Context) {
                 state.print?.let { putInt(KEY_BACKUP_PRINT, it) }
                 state.problem?.let { putString(KEY_BACKUP_PROBLEM, it.name) }
             }
-        }.apply()
+        }.commit()
         _autoBackup.value = state
     }
 

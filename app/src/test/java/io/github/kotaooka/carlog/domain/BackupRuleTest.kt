@@ -29,8 +29,19 @@ class BackupRuleTest {
     }
 
     @Test
+    fun 中身のある別のファイルを選んだら上書きの前に確かめる() {
+        val now = AutoBackupState("content://a", "a.json", true, savedAtMs = 1, print = 7)
+        assertTrue(BackupRule.askFirst(null, "content://a", filled = true))
+        assertTrue(BackupRule.askFirst(now, "content://b", filled = true))
+        assertTrue(BackupRule.askFirst(now.copy(problem = BackupProblem.LOST), "content://a", filled = true))
+        assertFalse(BackupRule.askFirst(now, "content://a", filled = true))
+        assertFalse(BackupRule.askFirst(null, "content://a", filled = false))
+    }
+
+    @Test
     fun 端末の中の保存先を見分ける() {
         assertTrue(BackupRule.onDevice("com.android.externalstorage.documents", "primary:Documents/car-log.json"))
+        assertTrue(BackupRule.onDevice("com.android.externalstorage.documents", "home:car-log.json"))
         assertTrue(BackupRule.onDevice("com.android.providers.downloads.documents", "msf:31"))
         assertFalse(BackupRule.onDevice("com.android.externalstorage.documents", "1A2B-3C4D:car-log.json"))
         assertFalse(BackupRule.onDevice("com.google.android.apps.docs.storage", "acc=1;doc=2"))

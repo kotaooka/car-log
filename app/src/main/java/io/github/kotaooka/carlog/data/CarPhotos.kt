@@ -43,13 +43,16 @@ class CarPhotos(private val context: Context, private val settings: Settings) {
     }
 
     suspend fun pack(): PhotoSnapshot? = withContext(Dispatchers.IO) {
-        val photo = settings.carPhoto.value ?: return@withContext null
-        val bytes = try {
-            File(dir, photo.file).readBytes()
-        } catch (e: IOException) {
-            return@withContext null
+        repeat(2) {
+            val photo = settings.carPhoto.value ?: return@withContext null
+            val bytes = try {
+                File(dir, photo.file).readBytes()
+            } catch (e: IOException) {
+                return@repeat
+            }
+            return@withContext PhotoSnapshot(Base64.encodeToString(bytes, Base64.NO_WRAP), photo.place.x, photo.place.y, photo.place.zoom)
         }
-        PhotoSnapshot(Base64.encodeToString(bytes, Base64.NO_WRAP), photo.place.x, photo.place.y, photo.place.zoom)
+        null
     }
 
     suspend fun unpack(photo: PhotoSnapshot) =

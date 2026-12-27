@@ -8,7 +8,9 @@ import io.github.kotaooka.carlog.data.Snapshot
 import io.github.kotaooka.carlog.data.backup.BackupCodec
 import io.github.kotaooka.carlog.data.backup.BackupResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.LocalDateTime
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -153,6 +155,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         backingUp.value = true
         try {
             message.value = when (work(getApplication<CarLogApp>().autoBackup)) {
+                AutoBackup.Done.TAKEN -> null
                 AutoBackup.Done.SAVED, AutoBackup.Done.SAME -> "控えを残しました"
                 AutoBackup.Done.EMPTY -> "まだ記録がありません。記録ができたら残します"
                 null -> "この保存先には自動で残せません。別の場所を選んでください"
@@ -163,28 +166,36 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun chooseBackup(uri: Uri, everything: Boolean) = keep { it.choose(uri, everything) }
+    val overwriting = MutableStateFlow<Pair<Uri, Boolean>?>(null)
+
+    fun chooseBackup(uri: Uri, everything: Boolean, overwrite: Boolean = false) {
+        overwriting.value = null
+        keep { it.choose(uri, everything, overwrite).also { done -> if (done == AutoBackup.Done.TAKEN) overwriting.value = uri to everything } }
+    }
+
+    fun keepOldBackup() {
+        overwriting.value = null
+    }
+
     fun backupNow() = keep { it.run(again = true) }
-    fun setBackupEverything(on: Boolean) = viewModelScope.launch { getApplication<CarLogApp>().autoBackup.setEverything(on) }
+    fun setBackupEverything(on: Boolean) = keep {
+        it.setEverything(on)
+        it.run(again = true)
+    }
     fun stopBackup() = viewModelScope.launch {
         getApplication<CarLogApp>().autoBackup.stop()
         message.value = "自動の控えをやめました"
     }
 
     fun readImport(uri: Uri) = viewModelScope.launch {
-        val text = withContext(Dispatchers.IO) {
-            runCatching {
-                getApplication<Application>().contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
-            }.getOrNull()
-        }
-        val read = withContext(Dispatchers.Default) {
+        val read = withContext(Dispatchers.IO) {
             try {
-                text?.let { BackupCodec.decode(it) }
+                BackupCodec.decode { getApplication<Application>().contentResolver.openInputStream(uri) ?: throw IOException("no stream") }
             } catch (e: OutOfMemoryError) {
                 BackupResult.Error("ファイルが大きすぎて読み込めませんでした。今のデータはそのままです")
             }
         }
-        when (val r = read ?: BackupResult.Error(BackupCodec.MSG_BROKEN)) {
+        when (val r = read) {
             is BackupResult.Ok -> pendingImport.value = r.snapshot
             is BackupResult.Error -> message.value = r.message
         }
@@ -194,12 +205,25 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         val s = pendingImport.value ?: return@launch
         pendingImport.value = null
         message.value = "読み込んでいます。終わるまでアプリを閉じないでください"
-        message.value = withContext(Dispatchers.Default) {
-            when {
-                runCatching { repository.replaceAll(s) }.isFailure -> "読み込めませんでした。今のデータはそのままです。${BackupCodec.MSG_BROKEN}"
-                runCatching { s.trips?.let { drive.restore(it, s.drive) } }.isFailure -> "給油と整備は読み込みましたが、通った道は読み込めませんでした。端末の空き容量を確かめて、もう一度読み込んでください"
-                runCatching { s.photo?.let { getApplication<CarLogApp>().carPhotos.unpack(it) } }.isFailure -> "記録は読み込みましたが、車の写真は読み込めませんでした。設定で選び直してください"
-                else -> "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
+        val app = getApplication<CarLogApp>()
+        message.value = withContext(NonCancellable + Dispatchers.Default) {
+            var lostRoads = false
+            val result = app.autoBackup.hold {
+                when {
+                    runCatching { repository.replaceAll(s) }.isFailure -> "読み込めませんでした。今のデータはそのままです。${BackupCodec.MSG_BROKEN}"
+                    runCatching { s.trips?.let { drive.restore(it, s.drive) } }.isFailure -> {
+                        lostRoads = true
+                        "給油と整備は読み込みましたが、通った道は読み込めませんでした。端末の空き容量を確かめて、もう一度読み込んでください"
+                    }
+                    runCatching { s.photo?.let { app.carPhotos.unpack(it) } }.isFailure -> "記録は読み込みましたが、車の写真は読み込めませんでした。設定で選び直してください"
+                    else -> "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
+                }
+            }
+            if (lostRoads && backup.value != null) {
+                app.autoBackup.stop()
+                "$result。前の控えを上書きしないよう、自動の控えを止めました"
+            } else {
+                result
             }
         }
     }

@@ -26,6 +26,8 @@ object BackupRule {
 
     fun shouldWrite(empty: Boolean, print: Int, last: Int?, there: Boolean): Boolean = !empty && (!there || print != last)
 
+    fun askFirst(now: AutoBackupState?, uri: String, filled: Boolean): Boolean = filled && (now?.uri != uri || now.problem != null || now.print == null)
+
     fun afterError(denied: Boolean, missing: Boolean, attempt: Int): BackupStep = when {
         denied -> BackupStep.Fail(BackupProblem.LOST)
         attempt + 1 < TRIES -> BackupStep.Retry
@@ -33,5 +35,5 @@ object BackupRule {
     }
 
     fun onDevice(authority: String?, documentId: String): Boolean =
-        authority == DOWNLOADS || authority == STORAGE && documentId.startsWith("primary:")
+        authority == DOWNLOADS || authority == STORAGE && (documentId.startsWith("primary:") || documentId.startsWith("home:"))
 }
