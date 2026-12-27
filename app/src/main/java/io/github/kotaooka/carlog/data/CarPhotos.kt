@@ -1,5 +1,7 @@
 package io.github.kotaooka.carlog.data
 
+import java.nio.ByteBuffer
+import android.util.Base64
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -39,6 +41,22 @@ class CarPhotos(private val context: Context, private val settings: Settings) {
         if (!settings.setCarPhoto(CarPhoto(name, place))) throw IOException("settings")
         sweep(name)
     }
+
+    suspend fun pack(): PhotoSnapshot? = withContext(Dispatchers.IO) {
+        repeat(2) {
+            val photo = settings.carPhoto.value ?: return@withContext null
+            val bytes = try {
+                File(dir, photo.file).readBytes()
+            } catch (e: IOException) {
+                return@repeat
+            }
+            return@withContext PhotoSnapshot(Base64.encodeToString(bytes, Base64.NO_WRAP), photo.place.x, photo.place.y, photo.place.zoom)
+        }
+        null
+    }
+
+    suspend fun unpack(photo: PhotoSnapshot) =
+        save(decode(ImageDecoder.createSource(ByteBuffer.wrap(Base64.decode(photo.data, Base64.DEFAULT)))), PhotoPlace(photo.x, photo.y, photo.zoom))
 
     suspend fun move(photo: CarPhoto) = withContext(Dispatchers.IO) { if (!settings.setCarPhoto(photo)) throw IOException("settings") }
 

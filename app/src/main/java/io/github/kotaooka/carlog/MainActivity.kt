@@ -23,8 +23,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) Opens.read(intent)?.let { vm.open.value = it }
         setContent {
-            val paint by vm.paint.collectAsStateWithLifecycle()
-            CarLogTheme(paint) {
+            val color by vm.color.collectAsStateWithLifecycle()
+            CarLogTheme(color) {
                 AppNav(vm)
             }
         }

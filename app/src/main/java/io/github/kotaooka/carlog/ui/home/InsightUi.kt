@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog.ui.home
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,22 @@ fun iconOf(kind: InsightKind): Int = when (kind) {
     InsightKind.METER -> R.drawable.ic_gauge
     InsightKind.ECONOMY_DROP, InsightKind.ECONOMY_BEST, InsightKind.MONTH -> R.drawable.ic_chart
     InsightKind.MILESTONE -> R.drawable.ic_ok
+}
+
+class HomeAlert(val title: String, val open: () -> Unit)
+
+@Composable
+internal fun AlertLine(alert: HomeAlert, modifier: Modifier = Modifier) {
+    val c = CarTheme.colors
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(c.surface).border(1.5.dp, c.warn, RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClickLabel = "直し方を見る", onClick = alert.open).heightIn(min = 48.dp).padding(start = 12.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(R.drawable.ic_warn, 20.dp, c.warn)
+        Text(alert.title, style = textStyle(13, FontWeight.Bold), color = c.ink, modifier = Modifier.weight(1f, fill = false).padding(horizontal = 9.dp))
+        Glyph(R.drawable.ic_go, 16.dp, c.sub)
+    }
 }
 
 @Composable

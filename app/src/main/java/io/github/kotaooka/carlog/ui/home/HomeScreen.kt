@@ -156,7 +156,7 @@ private const val AWAY_TILT = 34.0
 private const val AWAY_ZOOM = 0.35
 
 @Composable
-fun HomeScreen(data: AppData, photo: CarPhoto?, pathOf: (Long) -> Flow<List<io.github.kotaooka.carlog.domain.drive.Fix>>, live: io.github.kotaooka.carlog.drive.LiveTrip?, read: Set<String>, park: Boolean, onParked: () -> Unit, actions: HomeActions) {
+fun HomeScreen(data: AppData, photo: CarPhoto?, pathOf: (Long) -> Flow<List<io.github.kotaooka.carlog.domain.drive.Fix>>, live: io.github.kotaooka.carlog.drive.LiveTrip?, alert: HomeAlert?, read: Set<String>, park: Boolean, onParked: () -> Unit, actions: HomeActions) {
     val c = CarTheme.colors
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -346,7 +346,7 @@ fun HomeScreen(data: AppData, photo: CarPhoto?, pathOf: (Long) -> Flow<List<io.g
                     PhotoInvite(actions.photo, footTop - header >= 120f, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (footTop - header >= 120f) 12.dp else 4.dp).heightIn(max = 190.dp).fillMaxHeight())
                 }
             }
-            HomeTop(data, live, insight, actions, Modifier.graphicsLayer { alpha = homeAlpha; translationY = -18f * d * p.value }.onSizeChanged { headerPx = it.height.toFloat() })
+            HomeTop(data, live, alert, insight, actions, Modifier.graphicsLayer { alpha = homeAlpha; translationY = -18f * d * p.value }.onSizeChanged { headerPx = it.height.toFloat() })
             HomeFoot(
                 data, nearest, actions,
                 onParking = ::showParking,

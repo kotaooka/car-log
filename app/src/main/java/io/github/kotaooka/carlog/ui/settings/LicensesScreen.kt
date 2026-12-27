@@ -29,8 +29,8 @@ fun LicensesScreen(onBack: () -> Unit) {
         Heading("car-log")
         Body("MIT License。Copyright (c) 2026 kotaooka")
 
-        Heading("車の絵")
-        Body("MMC Works の「Generic Sport Coupé Car」（CC BY 4.0）を使い、塗装・ガラス・照明・地面の影を変えて、画像に描き出しました。実在の車種ではありません。整備の画面の部品の絵は、このアプリのために作ったものです。")
+        Heading("アイコンと絵")
+        Body("アプリのアイコンの車は、MMC Works の「Generic Sport Coupé Car」（CC BY 4.0）を真横から見た輪郭をもとに、平らな絵に描き直したものです。実在の車種ではありません。整備の画面の部品の絵は、このアプリのために作ったものです。")
         Open("元の 3D モデル", MODEL_URL)
         Open("CC BY 4.0", CC_URL)
 

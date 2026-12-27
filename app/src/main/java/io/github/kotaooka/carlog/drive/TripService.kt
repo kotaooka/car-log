@@ -1,5 +1,8 @@
 package io.github.kotaooka.carlog.drive
 
+import io.github.kotaooka.carlog.notify.Alerts
+import io.github.kotaooka.carlog.domain.Trouble
+import io.github.kotaooka.carlog.domain.RecordHealth
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -54,7 +57,11 @@ class TripService : LifecycleService() {
 
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) = onFix(location)
-        override fun onProviderEnabled(provider: String) = store.log("位置情報が入りました")
+        override fun onProviderEnabled(provider: String) {
+            store.log("位置情報が入りました")
+            Alerts.clear(this@TripService, Alerts.RECORD)
+        }
+
         override fun onProviderDisabled(provider: String) = store.log("位置情報が切られました")
 
         @Deprecated("Android 9 では、この呼び出しが無いと落ちる")
@@ -67,6 +74,7 @@ class TripService : LifecycleService() {
         val action = intent?.action
         received = startId
         if (!goForeground() && tripId == null) {
+            if (action == ACTION_CONNECTED && !prefs(this).getBoolean(KEY_MANUAL, false)) miss(this)
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -92,6 +100,8 @@ class TripService : LifecycleService() {
         lastMoveAt = now
         tripId = store.open(now)
         _recording.value = true
+        prefs(this).edit { remove(KEY_MISSED) }
+        if (CarLink(this).trouble() == null) Alerts.clear(this, Alerts.RECORD)
         store.log("記録を始めました")
         listen()
     }
@@ -250,6 +260,8 @@ class TripService : LifecycleService() {
         const val MANUAL = "手動"
         private const val KEY_MANUAL = "startedByHand"
         private const val KEY_LOST = "lostAtMs"
+        private const val KEY_LINKED = "linkedAtMs"
+        private const val KEY_MISSED = "missedAtMs"
         private const val ACTION_CONNECTED = "io.github.kotaooka.carlog.CONNECTED"
         private const val ACTION_DISCONNECTED = "io.github.kotaooka.carlog.DISCONNECTED"
         private const val ACTION_STOP = "io.github.kotaooka.carlog.STOP"
@@ -275,13 +287,32 @@ class TripService : LifecycleService() {
 
         private fun intent(context: Context, action: String) = Intent(context, TripService::class.java).setAction(action)
 
+        private fun miss(context: Context) {
+            if (RecordHealth.blocked(CarLink(context).trouble())) prefs(context).edit { putLong(KEY_MISSED, System.currentTimeMillis()) }
+            MissedCheck.later(context)
+        }
+
+        fun missed(context: Context): Boolean = RecordHealth.missed(prefs(context).getLong(KEY_MISSED, 0), System.currentTimeMillis(), recording.value)
+
+        fun forgetMissed(context: Context) = prefs(context).edit { remove(KEY_MISSED) }
+
+        fun troubleAfterWait(context: Context): Trouble? {
+            if (RecordHealth.brief(prefs(context).getLong(KEY_LINKED, 0), lostAt(context))) {
+                forgetMissed(context)
+                return null
+            }
+            return if ((live.value?.meters ?: 0.0) > 0) null else CarLink(context).trouble()
+        }
+
         fun connected(context: Context, source: String) {
             val store = (context.applicationContext as CarLogApp).drive
             store.log("つながった知らせ：$source")
             prefs(context).edit {
                 remove(KEY_LOST)
+                putLong(KEY_LINKED, System.currentTimeMillis())
                 if (!recording.value) putBoolean(KEY_MANUAL, source == MANUAL)
             }
+            if (source != MANUAL && CarLink(context).trouble() != null) MissedCheck.later(context)
             if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 store.log("位置情報の許可が足りず、始められませんでした")
                 return
@@ -289,6 +320,7 @@ class TripService : LifecycleService() {
             try {
                 ContextCompat.startForegroundService(context, intent(context, ACTION_CONNECTED))
             } catch (e: IllegalStateException) {
+                if (source != MANUAL) miss(context)
                 store.log("裏からの開始を Android に止められました：${e.javaClass.simpleName}")
             }
         }

@@ -1,5 +1,8 @@
 package io.github.kotaooka.carlog.ui.drive
 
+import io.github.kotaooka.carlog.ui.components.Notice
+import io.github.kotaooka.carlog.drive.TripService
+import io.github.kotaooka.carlog.domain.Trouble
 import android.Manifest
 import android.app.Activity
 import android.bluetooth.BluetoothManager
@@ -121,6 +124,7 @@ fun CarLinkScreen(onBack: () -> Unit) {
         refresh++
     }
     val states = remember(refresh) { needs().map { it to (context.checkSelfPermission(it.permissions.first()) == PackageManager.PERMISSION_GRANTED) } }
+    val trouble = remember(refresh) { link.trouble() }
     val next = states.firstOrNull { !it.second }?.first
     val nearby = Build.VERSION.SDK_INT < 31 || context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
     val cars = remember(refresh) { link.paired() }
@@ -132,6 +136,19 @@ fun CarLinkScreen(onBack: () -> Unit) {
             "車の Bluetooth とつながると記録を始め、切れると終えます。アプリを開く必要はありません。",
             style = textStyle(14, line = 1.65f), color = c.sub, modifier = Modifier.padding(horizontal = 4.dp),
         )
+        trouble?.let {
+            Notice(it.title, it.detail, Modifier.padding(top = 14.dp))
+            if (it == Trouble.LOCATION_OFF) {
+                SecondaryButton("位置情報の設定を開く", { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }, Modifier.fillMaxWidth().padding(top = 10.dp))
+            }
+            if (it == Trouble.MISSED) {
+                SecondaryButton("端末の設定を開く", { openAppSettings(context) }, Modifier.fillMaxWidth().padding(top = 10.dp))
+                SecondaryButton("知らせを消す", {
+                    TripService.forgetMissed(context)
+                    refresh++
+                }, Modifier.fillMaxWidth().padding(top = 10.dp))
+            }
+        }
         Heading("1. 許可する")
         Group {
             states.forEach { (need, ok) ->

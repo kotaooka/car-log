@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog.data.backup
 
+import io.github.kotaooka.carlog.data.PhotoSnapshot
 import io.github.kotaooka.carlog.data.DriveSnapshot
 import io.github.kotaooka.carlog.data.DriveTrip
 import io.github.kotaooka.carlog.data.Snapshot
@@ -13,10 +14,12 @@ import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -25,6 +28,9 @@ sealed interface BackupResult {
     data class Ok(val snapshot: Snapshot) : BackupResult
     data class Error(val message: String) : BackupResult
 }
+
+@Serializable
+private data class Header(val app: JsonElement? = null, val formatVersion: JsonElement? = null)
 
 @Serializable
 private data class BackupFile(
@@ -40,7 +46,11 @@ private data class BackupFile(
     val trips: List<TripDto>? = null,
     val odometerReadings: List<ReadingDto> = emptyList(),
     val drive: DriveDto? = null,
+    val carPhoto: PhotoDto? = null,
 )
+
+@Serializable
+private data class PhotoDto(val data: String, val x: Float = 0.5f, val y: Float = 0.5f, val zoom: Float = 1f)
 
 @Serializable
 private data class TripDto(val startedAtMs: Long, val endedAtMs: Long, val meters: Double)
@@ -150,20 +160,24 @@ object BackupCodec {
                     d.places.map { PlaceDto(it.name, it.lat, it.lon) },
                 )
             },
+            carPhoto = s.photo?.let { PhotoDto(it.data, it.x, it.y, it.zoom) },
         )
 
-    fun decode(text: String): BackupResult {
+    fun decode(text: String): BackupResult = decode { text.byteInputStream() }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    fun decode(open: () -> InputStream): BackupResult {
         val header = try {
-            json.parseToJsonElement(text).jsonObject
+            open().buffered().use { json.decodeFromStream(Header.serializer(), it) }
         } catch (e: Exception) {
             return BackupResult.Error(MSG_BROKEN)
         }
-        val app = runCatching { header["app"]?.jsonPrimitive?.content }.getOrNull()
+        val app = runCatching { header.app?.jsonPrimitive?.content }.getOrNull()
         if (app != APP) return BackupResult.Error(if (app == null) MSG_BROKEN else MSG_OTHER_APP)
-        val version = runCatching { header["formatVersion"]?.jsonPrimitive?.int }.getOrNull() ?: return BackupResult.Error(MSG_BROKEN)
+        val version = runCatching { header.formatVersion?.jsonPrimitive?.int }.getOrNull() ?: return BackupResult.Error(MSG_BROKEN)
         if (version > FORMAT_VERSION) return BackupResult.Error(MSG_NEWER)
         return try {
-            val f = json.decodeFromString(BackupFile.serializer(), text)
+            val f = open().buffered().use { json.decodeFromStream(BackupFile.serializer(), it) }
             fun unique(ids: List<Long>) = ids.all { it > 0 } && ids.toSet().size == ids.size
             if (!unique(f.items.map { it.id }) || !unique(f.fuel.map { it.id }) || !unique(f.maintenanceRecords.map { it.id })) {
                 return BackupResult.Error(MSG_BROKEN)
@@ -194,6 +208,7 @@ object BackupCodec {
                             d.places.map { NamedPlace(0, it.name, it.lat, it.lon) },
                         )
                     },
+                    photo = f.carPhoto?.let { PhotoSnapshot(it.data, it.x, it.y, it.zoom) },
                 ),
             )
         } catch (e: Exception) {

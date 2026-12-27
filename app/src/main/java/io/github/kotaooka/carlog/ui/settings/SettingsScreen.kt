@@ -1,5 +1,7 @@
 package io.github.kotaooka.carlog.ui.settings
 
+import io.github.kotaooka.carlog.domain.Trouble
+import io.github.kotaooka.carlog.domain.AutoBackupState
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.appwidget.AppWidgetManager
@@ -51,7 +53,7 @@ import io.github.kotaooka.carlog.ui.components.LinkLine
 import io.github.kotaooka.carlog.ui.components.SwitchLine
 import io.github.kotaooka.carlog.ui.theme.CarTheme
 import io.github.kotaooka.carlog.widget.CarWidget
-import io.github.kotaooka.carlog.ui.theme.LocalCarPaint
+import io.github.kotaooka.carlog.ui.theme.LocalAppColor
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -81,14 +83,15 @@ class SettingsActions(
     val confirmImport: () -> Unit,
     val cancelImport: () -> Unit,
     val licenses: () -> Unit,
-    val paint: () -> Unit,
+    val color: () -> Unit,
+    val backup: () -> Unit,
     val photo: () -> Unit,
     val tell: (String) -> Unit,
     val back: () -> Unit,
 )
 
 @Composable
-fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsActions) {
+fun SettingsScreen(data: AppData, pendingImport: Snapshot?, backup: AutoBackupState?, actions: SettingsActions) {
     val c = CarTheme.colors
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(data.carName) }
@@ -101,8 +104,10 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let { actions.export(it, withPaths) } }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(actions.import) }
     val car = remember { CarLink(context).name }
+    var trouble by remember { mutableStateOf<Trouble?>(null) }
     var notified by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
+        trouble = CarLink(context).trouble()
         notified = NotificationManagerCompat.from(context).areNotificationsEnabled()
         onPauseOrDispose { }
     }
@@ -112,7 +117,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
         Heading("車", Modifier)
         Group {
             LinkLine(R.drawable.ic_photo, "車の写真", "ホームとウィジェットに出す写真", onClick = actions.photo)
-            LinkLine(R.drawable.ic_paint, "車の色", LocalCarPaint.current.label, onClick = actions.paint)
+            LinkLine(R.drawable.ic_paint, "アプリの色", LocalAppColor.current.label, onClick = actions.color)
             InputLine(
                 "車の名前", name,
                 {
@@ -129,7 +134,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
                 },
                 "L", hint = "走れる距離の計算に使用", error = if (tankBad) "1 から 200 までの数字で入れてください" else null,
             )
-            LinkLine(R.drawable.ic_car_bt, "走行の自動記録", if (car == null) "車の Bluetooth を選んでください" else "${car}とつながると記録します", onClick = actions.car)
+            LinkLine(R.drawable.ic_car_bt, "走行の自動記録", trouble?.title ?: if (car == null) "車の Bluetooth を選んでください" else "${car}とつながると記録します", onClick = actions.car)
             LinkLine(R.drawable.ic_wrench, "整備の項目と間隔", "${data.items.size} 項目", onClick = actions.items)
             LinkLine(R.drawable.ic_bell, "整備の時期の通知", if (notified) "出しています。種類ごとの切り替えは端末の設定で行います" else "端末の設定で切れています") {
                 context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -153,6 +158,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
 
         Heading("データ")
         Group {
+            LinkLine(R.drawable.ic_backup, "自動の控え", if (backup == null) "切れています。1 日 1 回、選んだファイルに残せます" else backup.problem?.title ?: savedText(backup, data.today), onClick = actions.backup)
             LinkLine(R.drawable.ic_export, "書き出す", "機種変更や控えのためのファイル（.json）を作ります") { exporting = true }
             LinkLine(R.drawable.ic_import, "読み込む", "書き出したファイルの中身に置き換えます") {
                 importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
@@ -165,10 +171,10 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
             LinkLine(R.drawable.ic_open, "car-log v${BuildConfig.VERSION_NAME}", "ソースコードと最新版（GitHub）", go = R.drawable.ic_open) {
                 if (!openLink(context, REPO_URL)) actions.tell("ブラウザがありません。${REPO_URL.removePrefix("https://")} を開いてください")
             }
-            LinkLine(R.drawable.ic_book, "ライセンス", "アプリ・書体・地図・車の 3D モデル", onClick = actions.licenses)
+            LinkLine(R.drawable.ic_book, "ライセンス", "アプリ・書体・地図・絵", onClick = actions.licenses)
         }
         Text(
-            "給油・整備・通った道の内容は外へ送りません。外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）だけです。駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。" +
+            "外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）です。給油・整備・通った道の内容は、「自動の控え」か「書き出す」で端末の外の保存先を選んだときだけ、そこへ送られます。駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。" +
                 "端末の Google バックアップが有効なら、通った道・場所・車の写真を除く記録がバックアップに入ります。",
             style = textStyle(13, line = 1.65f), color = c.sub, modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
         )
@@ -187,9 +193,9 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, actions: SettingsAct
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(withPaths, null, colors = CheckboxDefaults.colors(checkedColor = c.ink, checkmarkColor = c.bg))
-                        Text("通った道と場所の名前も含める", style = textStyle(15, FontWeight.Bold), modifier = Modifier.padding(start = 12.dp))
+                        Text(EVERYTHING, style = textStyle(15, FontWeight.Bold), modifier = Modifier.padding(start = 12.dp))
                     }
-                    Text("含めると、家や勤め先の位置が分かるファイルになります。人に渡すときは外してください。", style = textStyle(13, line = 1.6f), color = c.sub)
+                    Text("$EVERYTHING_NOTE。人に渡すときは外してください。", style = textStyle(13, line = 1.6f), color = c.sub)
                 }
             },
             confirmButton = {

@@ -1,5 +1,9 @@
 package io.github.kotaooka.carlog.drive
 
+import io.github.kotaooka.carlog.domain.Trouble
+import io.github.kotaooka.carlog.domain.RecordHealth
+import io.github.kotaooka.carlog.domain.RecordFacts
+import android.location.LocationManager
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -57,6 +61,30 @@ class CarLink(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return false
         val adapter = app.getSystemService(BluetoothManager::class.java)?.adapter ?: return false
         return listOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP).all { adapter.getProfileConnectionState(it) == BluetoothAdapter.STATE_DISCONNECTED }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun watched(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val manager = companion() ?: return true
+        val known = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) manager.myAssociations.mapNotNull { it.deviceMacAddress?.toString() } else manager.associations
+        return known.any { isCar(it) }
+    }
+
+    fun trouble(): Trouble? {
+        if (address == null) return null
+        fun allowed(name: String) = app.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
+        return RecordHealth.of(
+            RecordFacts(
+                registered = true,
+                nearby = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || allowed(Manifest.permission.BLUETOOTH_CONNECT),
+                precise = allowed(Manifest.permission.ACCESS_FINE_LOCATION),
+                always = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || allowed(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                watched = watched(),
+                locationOn = app.getSystemService(LocationManager::class.java)?.isLocationEnabled != false,
+                missed = TripService.missed(app),
+            ),
+        )
     }
 
     fun choose(car: PairedCar, onConfirm: (IntentSender) -> Unit, onDone: (String) -> Unit) {

@@ -14,6 +14,8 @@ sealed interface Open {
     data object Scan : Open
     data object Write : Open
     data object Parking : Open
+    data object Link : Open
+    data object Backup : Open
     data class Care(val itemId: Long?) : Open
     data class Receipt(val photo: Uri) : Open
 }
@@ -41,6 +43,8 @@ object Opens {
             "scan" -> Open.Scan
             "write" -> Open.Write
             "parking" -> Open.Parking
+            "link" -> Open.Link
+            "backup" -> Open.Backup
             "care" -> Open.Care(intent.getLongExtra(ITEM, -1).takeIf { it > 0 })
             else -> null
         }
@@ -50,6 +54,8 @@ object Opens {
         Open.Scan -> "scan"
         Open.Write -> "write"
         Open.Parking -> "parking"
+        Open.Link -> "link"
+        Open.Backup -> "backup"
         is Open.Care -> "care"
         Open.Home, is Open.Receipt -> "home"
     }

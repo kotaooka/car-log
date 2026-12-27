@@ -1,8 +1,10 @@
 package io.github.kotaooka.carlog.data
 
+import io.github.kotaooka.carlog.domain.BackupProblem
+import io.github.kotaooka.carlog.domain.AutoBackupState
 import android.content.Context
 import android.content.SharedPreferences
-import io.github.kotaooka.carlog.domain.CarPaint
+import io.github.kotaooka.carlog.domain.AppColor
 import io.github.kotaooka.carlog.domain.CarPhoto
 import io.github.kotaooka.carlog.domain.DefaultItems
 import io.github.kotaooka.carlog.domain.OdometerEstimate
@@ -35,12 +37,12 @@ class Settings(context: Context) {
         _carName.value = name
     }
 
-    private val _carPaint = MutableStateFlow(CarPaint.of(prefs.getString(KEY_PAINT, null)) ?: CarPaint.DEFAULT)
-    val carPaint: StateFlow<CarPaint> = _carPaint
+    private val _appColor = MutableStateFlow(AppColor.of(prefs.getString(KEY_PAINT, null)) ?: AppColor.DEFAULT)
+    val appColor: StateFlow<AppColor> = _appColor
 
-    fun setCarPaint(paint: CarPaint) {
+    fun setAppColor(paint: AppColor) {
         prefs.edit().putString(KEY_PAINT, paint.id).apply()
-        _carPaint.value = paint
+        _appColor.value = paint
     }
 
     private val _carPhoto = MutableStateFlow(
@@ -101,6 +103,30 @@ class Settings(context: Context) {
         _readInsights.value = next
     }
 
+    private val _autoBackup = MutableStateFlow(
+        prefs.getString(KEY_BACKUP, null)?.let { uri ->
+            AutoBackupState(
+                uri, prefs.getString(KEY_BACKUP_NAME, "") ?: "", prefs.getBoolean(KEY_BACKUP_ALL, false), prefs.getLong(KEY_BACKUP_AT, 0).takeIf { it > 0 },
+                if (prefs.contains(KEY_BACKUP_PRINT)) prefs.getInt(KEY_BACKUP_PRINT, 0) else null,
+                BackupProblem.entries.firstOrNull { it.name == prefs.getString(KEY_BACKUP_PROBLEM, null) },
+            )
+        },
+    )
+    val autoBackup: StateFlow<AutoBackupState?> = _autoBackup
+
+    fun setAutoBackup(state: AutoBackupState?) {
+        prefs.edit().apply {
+            listOf(KEY_BACKUP, KEY_BACKUP_NAME, KEY_BACKUP_ALL, KEY_BACKUP_AT, KEY_BACKUP_PRINT, KEY_BACKUP_PROBLEM).forEach { remove(it) }
+            if (state != null) {
+                putString(KEY_BACKUP, state.uri).putString(KEY_BACKUP_NAME, state.name).putBoolean(KEY_BACKUP_ALL, state.everything)
+                state.savedAtMs?.let { putLong(KEY_BACKUP_AT, it) }
+                state.print?.let { putInt(KEY_BACKUP_PRINT, it) }
+                state.problem?.let { putString(KEY_BACKUP_PROBLEM, it.name) }
+            }
+        }.commit()
+        _autoBackup.value = state
+    }
+
     var scanNoticeSeen: Boolean
         get() = prefs.getBoolean(KEY_SCAN_NOTICE, false)
         set(v) = prefs.edit().putBoolean(KEY_SCAN_NOTICE, v).apply()
@@ -118,6 +144,12 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putStringSet(KEY_NOTIFIED, v).apply()
 
     private companion object {
+        const val KEY_BACKUP = "autoBackup"
+        const val KEY_BACKUP_NAME = "autoBackupName"
+        const val KEY_BACKUP_ALL = "autoBackupAll"
+        const val KEY_BACKUP_AT = "autoBackupAt"
+        const val KEY_BACKUP_PRINT = "autoBackupPrint"
+        const val KEY_BACKUP_PROBLEM = "autoBackupProblem"
         const val KEY_CAR = "carName"
         const val KEY_PAINT = "carPaint"
         const val KEY_PHOTO = "carPhoto"
@@ -186,7 +218,7 @@ class Repository(private val dao: CarDao, val settings: Settings) {
         val records = toRecords(dao.recordsNow(), dao.recordItemsNow())
         val items = dao.itemsNow().map { it.toModel() }
         val meters = dao.readingsNow().filter { it.fuelId == null && it.recordId == null }.map { OdometerReading(it.atMs, it.km) }
-        return Snapshot(settings.carName.value, fuel, records, items, settings.tankLiters.value, dao.tripsNow().map { it.toModel() }, meters, carPaint = settings.carPaint.value.id)
+        return Snapshot(settings.carName.value, fuel, records, items, settings.tankLiters.value, dao.tripsNow().map { it.toModel() }, meters, carPaint = settings.appColor.value.id)
     }
 
     suspend fun replaceAll(s: Snapshot) {
@@ -201,7 +233,7 @@ class Repository(private val dao: CarDao, val settings: Settings) {
             trips = s.trips?.map { it.toEntity() },
         )
         settings.setCarName(s.carName)
-        CarPaint.of(s.carPaint)?.let(settings::setCarPaint)
+        AppColor.of(s.carPaint)?.let(settings::setAppColor)
         if (s.trips != null) settings.setTankLiters(s.tankLiters)
         settings.itemsSeeded = true
         settings.notifiedKeys = emptySet()
@@ -225,7 +257,12 @@ data class Snapshot(
     val readings: List<OdometerReading> = emptyList(),
     val drive: DriveSnapshot? = null,
     val carPaint: String? = null,
-)
+    val photo: PhotoSnapshot? = null,
+) {
+    val empty: Boolean get() = fuel.isEmpty() && records.isEmpty() && trips.isNullOrEmpty() && readings.isEmpty()
+}
+
+data class PhotoSnapshot(val data: String, val x: Float, val y: Float, val zoom: Float)
 
 data class DriveSnapshot(val trips: List<DriveTrip>, val places: List<NamedPlace>)
 

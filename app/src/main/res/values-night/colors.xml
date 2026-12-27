@@ -7,4 +7,5 @@
     <color name="widget_warn">#FFB454</color>
     <color name="widget_fill">#85ACFF</color>
     <color name="widget_on_fill">#07152F</color>
+    <color name="widget_line">#2C3744</color>
 </resources>
