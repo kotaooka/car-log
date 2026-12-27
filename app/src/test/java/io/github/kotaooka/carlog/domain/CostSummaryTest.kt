@@ -2,6 +2,7 @@ package io.github.kotaooka.carlog.domain
 
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
+import io.github.kotaooka.carlog.domain.model.WashRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -49,5 +50,13 @@ class CostSummaryTest {
         val fuel = listOf(fuel(1, "2026-11-26", 0), fuel(2, "2026-12-02", 0))
         assertEquals(3L, CostSummary.daysSinceLastFuel(fuel, d("2026-11-29")))
         assertNull(CostSummary.daysSinceLastFuel(listOf(fuel(2, "2026-12-02", 0)), d("2026-11-29")))
+    }
+
+    @Test
+    fun 洗車の費用は整備の側に足す() {
+        val wash = listOf(WashRecord(1, d("2026-11-05"), 1_500, true, "", listOf(1)), WashRecord(2, d("2026-10-05"), 800, null, "", listOf(1)))
+        val months = CostSummary.monthly(listOf(fuel(1, "2026-11-26", 5_670)), listOf(rec(1, "2026-11-02", 2_480)), YearMonth.of(2026, 11), 2, wash)
+        assertEquals(listOf(800, 3_980), months.map { it.maintenanceYen })
+        assertEquals(9_650, months.last().totalYen)
     }
 }

@@ -33,3 +33,18 @@ data class MaintenanceItem(
     val overrideSetOn: LocalDate?,
     val sortOrder: Int,
 )
+
+data class WashKind(val id: Long, val name: String, val intervalMonths: Int?, val sortOrder: Int)
+
+data class WashRecord(
+    val id: Long,
+    val date: LocalDate,
+    val costYen: Int,
+    val atShop: Boolean?,
+    val memo: String,
+    val kindIds: List<Long>,
+)
+
+data class WashLog(val kinds: List<WashKind> = emptyList(), val records: List<WashRecord> = emptyList()) {
+    val nextOrder: Int get() = (kinds.maxOfOrNull { it.sortOrder } ?: -1) + 1
+}

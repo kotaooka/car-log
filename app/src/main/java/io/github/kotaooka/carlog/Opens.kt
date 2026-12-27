@@ -16,6 +16,8 @@ sealed interface Open {
     data object Parking : Open
     data object Link : Open
     data object Backup : Open
+    data object Wash : Open
+    data object WriteWash : Open
     data class Care(val itemId: Long?) : Open
     data class Receipt(val photo: Uri) : Open
 }
@@ -45,6 +47,8 @@ object Opens {
             "parking" -> Open.Parking
             "link" -> Open.Link
             "backup" -> Open.Backup
+            "wash" -> Open.Wash
+            "write-wash" -> Open.WriteWash
             "care" -> Open.Care(intent.getLongExtra(ITEM, -1).takeIf { it > 0 })
             else -> null
         }
@@ -56,6 +60,8 @@ object Opens {
         Open.Parking -> "parking"
         Open.Link -> "link"
         Open.Backup -> "backup"
+        Open.Wash -> "wash"
+        Open.WriteWash -> "write-wash"
         is Open.Care -> "care"
         Open.Home, is Open.Receipt -> "home"
     }
@@ -69,6 +75,7 @@ object Opens {
                 listOf(
                     shortcut("scan", "給油を撮る", R.drawable.shortcut_scan, Open.Scan),
                     shortcut("write", "整備を記録", R.drawable.shortcut_write, Open.Write),
+                    shortcut("wash", "洗車を記録", R.drawable.shortcut_wash, Open.WriteWash),
                     shortcut("parking", "駐車位置", R.drawable.shortcut_parking, Open.Parking),
                 ),
             )

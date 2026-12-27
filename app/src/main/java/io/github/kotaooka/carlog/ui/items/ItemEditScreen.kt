@@ -99,7 +99,7 @@ fun ItemEditScreen(
         Group {
             InputLine(
                 "項目の名前", name, { name = it }, "", keyboard = KeyboardType.Text, numeric = false, placeholder = "例：ブレーキパッド",
-                error = if (twin) "同じ名前の項目があります" else if (tried && name.isBlank()) "名前を入れてください（例：洗車）" else null,
+                error = if (twin) "同じ名前の項目があります" else if (tried && name.isBlank()) "名前を入れてください（例：ブレーキパッド）" else null,
             )
         }
         Heading("交換・点検の間隔", note = "片方だけでも構いません。両方入れると、早く来る方を次回にします")

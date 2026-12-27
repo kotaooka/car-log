@@ -38,7 +38,7 @@ fun insights(data: AppData): List<Insight> {
         InsightFacts(
             data.today, data.fuel, dues(data), data.odometer, data.readings.maxWithOrNull(compareBy({ it.atMs }, { it.km }))?.km,
             RangeEstimate.of(data.tankLiters, data.fuel, data.odometer?.km), data.kmPerDay,
-            CostSummary.monthly(data.fuel, data.records, last, 1).single(),
+            CostSummary.monthly(data.fuel, data.records, last, 1, data.wash.records).single(),
             TripStats.monthlyKm(data.summaries, last, ZoneId.systemDefault(), 1).single().second,
         ),
     )

@@ -47,6 +47,34 @@ class MigrationTest {
     }
 
     @Test
+    fun v2の記録が変わらず残り洗車を記録できる() {
+        app.createDatabase("migration-wash.db", 2).use { db ->
+            db.execSQL("INSERT INTO fuel VALUES (3, 20600, 48000, 3460, 5640, 1, 'メモ')")
+            db.execSQL("INSERT INTO maintenance_item VALUES (7, 'エンジンオイル', 15000, 12, NULL, NULL, NULL, NULL, NULL, 0)")
+            db.execSQL("INSERT INTO maintenance_record VALUES (5, 20605, 48100, 8800, '店')")
+            db.execSQL("INSERT INTO record_item VALUES (5, 7)")
+            db.execSQL("INSERT INTO odometer_reading VALUES (1, 1000, 48000, 3, NULL)")
+            db.execSQL("INSERT INTO trip_summary VALUES (1, 100, 200, 5000.0)")
+        }
+        val db = app.runMigrationsAndValidate("migration-wash.db", 3, true, MIGRATION_2_3)
+        fun rows(sql: String) = db.query(sql).use { c ->
+            buildList { while (c.moveToNext()) add((0 until c.columnCount).map { c.getString(it) }) }
+        }
+        assertEquals(listOf(listOf("3", "20600", "48000", "3460", "5640", "1", "メモ")), rows("SELECT * FROM fuel"))
+        assertEquals(listOf(listOf("5", "20605", "48100", "8800", "店")), rows("SELECT * FROM maintenance_record"))
+        assertEquals(listOf(listOf("5", "7")), rows("SELECT * FROM record_item"))
+        assertEquals(listOf(listOf("48000", "3", null)), rows("SELECT km, fuelId, recordId FROM odometer_reading"))
+        assertEquals(1, rows("SELECT * FROM trip_summary").size)
+        db.execSQL("PRAGMA foreign_keys=ON")
+        db.execSQL("INSERT INTO wash_kind VALUES (1, 'コーティング', 12, 0)")
+        db.execSQL("INSERT INTO wash_record VALUES (2, 20700, 6600, 1, '')")
+        db.execSQL("INSERT INTO wash_record_kind VALUES (2, 1)")
+        db.execSQL("DELETE FROM wash_kind")
+        assertEquals(1, rows("SELECT * FROM wash_record").size)
+        assertTrue(rows("SELECT * FROM wash_record_kind").isEmpty())
+    }
+
+    @Test
     fun 試作で記録した走行が変わらず残る() {
         drive.createDatabase("migration-drive.db", 1).use { db ->
             db.execSQL("INSERT INTO trip VALUES (1, 1000, 61000, 889.6)")

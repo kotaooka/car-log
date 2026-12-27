@@ -87,7 +87,7 @@ fun BackupScreen(state: AutoBackupState?, today: LocalDate, busy: Boolean, overw
                 Text("このファイルは端末の中にあります。端末が故障したり無くしたりすると、一緒に消えます。", style = textStyle(13, line = 1.6f), color = c.ink, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp))
             }
         }
-        Heading("残すもの", note = "給油・整備・項目と、走行の日時と距離は、いつも残します")
+        Heading("残すもの", note = "給油・整備・洗車と、走行の日時と距離は、いつも残します")
         Group {
             SwitchLine(EVERYTHING, EVERYTHING_NOTE, everything) { if (busy) actions.tell(WAIT) else if (state == null) wish = it else actions.everything(it) }
         }

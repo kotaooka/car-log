@@ -22,6 +22,9 @@ import io.github.kotaooka.carlog.domain.CarPhoto
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
+import io.github.kotaooka.carlog.domain.model.WashKind
+import io.github.kotaooka.carlog.domain.model.WashLog
+import io.github.kotaooka.carlog.domain.model.WashRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +59,7 @@ data class AppData(
     val placesOn: Boolean = false,
     val welcomed: Boolean = true,
     val kmPerDay: Double? = null,
+    val wash: WashLog = WashLog(),
 )
 
 private fun withoutPaths(trips: List<Trip>, summaries: List<TripSummary>): List<Trip> {
@@ -73,15 +77,16 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     private val today = MutableStateFlow(LocalDate.now())
 
     val data: StateFlow<AppData> = combine(
-        combine(repository.fuel, repository.records, repository.items, ::Triple),
+        combine(combine(repository.fuel, repository.records, repository.items, ::Triple), repository.wash, ::Pair),
         combine(repository.readings, repository.trips, drive.trips, ::Triple),
         repository.settings.run { combine(carName, intervalsReviewed, tankLiters, mapOn, placesOn, ::Switches) },
         repository.settings.welcomed,
         today,
-    ) { (fuel, records, items), (readings, summaries, trips), s, welcomed, day ->
+    ) { (book, wash), (readings, summaries, trips), s, welcomed, day ->
+        val (fuel, records, items) = book
         AppData(
             true, s.car, fuel, records, items, day, s.reviewed, OdometerEstimate.of(readings, summaries), readings,
-            s.tank, summaries, withoutPaths(trips, summaries), s.map, s.places, welcomed, Forecast.kmPerDay(readings, summaries, System.currentTimeMillis()),
+            s.tank, summaries, withoutPaths(trips, summaries), s.map, s.places, welcomed, Forecast.kmPerDay(readings, summaries, System.currentTimeMillis()), wash,
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppData())
 
@@ -100,6 +105,10 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteRecord(id: Long) = viewModelScope.launch { repository.deleteRecord(id) }
     fun saveItem(i: MaintenanceItem) = viewModelScope.launch { repository.saveItem(i) }
     fun deleteItem(id: Long) = viewModelScope.launch { repository.deleteItem(id) }
+    fun saveWash(r: WashRecord) = viewModelScope.launch { repository.saveWash(r) }
+    fun deleteWash(id: Long) = viewModelScope.launch { repository.deleteWash(id) }
+    fun saveWashKind(k: WashKind, then: (Long) -> Unit = {}) = viewModelScope.launch { then(repository.saveWashKind(k)) }
+    fun deleteWashKind(id: Long) = viewModelScope.launch { repository.deleteWashKind(id) }
     fun setCarName(name: String) = repository.settings.setCarName(name)
     val color: StateFlow<AppColor> = repository.settings.appColor
     val photo: StateFlow<CarPhoto?> = repository.settings.carPhoto
@@ -216,7 +225,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
                         "給油と整備は読み込みましたが、通った道は読み込めませんでした。端末の空き容量を確かめて、もう一度読み込んでください"
                     }
                     runCatching { s.photo?.let { app.carPhotos.unpack(it) } }.isFailure -> "記録は読み込みましたが、車の写真は読み込めませんでした。設定で選び直してください"
-                    else -> "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
+                    else -> "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件" + (s.wash?.let { "・洗車 ${it.records.size} 件" } ?: "") + "）"
                 }
             }
             if (lostRoads && backup.value != null) {

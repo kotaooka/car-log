@@ -83,6 +83,11 @@ import io.github.kotaooka.carlog.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
+import io.github.kotaooka.carlog.domain.model.WashKind
+import io.github.kotaooka.carlog.ui.wash.WashEditScreen
+import io.github.kotaooka.carlog.ui.wash.WashKindScreen
+import io.github.kotaooka.carlog.ui.wash.WashScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 
@@ -193,6 +198,7 @@ fun AppNav(vm: CarViewModel) {
                             items = { go("items") },
                             settings = { go("settings") },
                             meter = { go("meter") },
+                            wash = { go("wash") },
                             photo = { go("photo") },
                             startTrip = {
                                 startTrip.launch(
@@ -245,7 +251,40 @@ fun AppNav(vm: CarViewModel) {
                             write = { go("maintenance?id=-1&item=-1") },
                             item = { go("item?id=$it") },
                             add = { go("item?id=-1") },
+                            wash = { go("wash") },
                         ),
+                    )
+                }
+                composable("wash") { WashScreen(data, { go("washrecord?id=-1") }, { go("washrecord?id=$it") }, { go("washkind?id=$it") }, { go("washkind?id=-1") }, ::back) }
+                composable("washrecord?id={id}", idArgument) { entry ->
+                    WashEditScreen(
+                        data, entry.id(),
+                        onAddKind = { name, then -> vm.saveWashKind(WashKind(0, name, null, data.wash.nextOrder), then) },
+                        onSave = {
+                            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                                vm.saveWash(it)
+                                tell("洗車を保存しました")
+                            }
+                        },
+                        onDelete = {
+                            vm.deleteWash(it)
+                            tell("洗車の記録を削除しました")
+                        },
+                        onClose = ::back,
+                    )
+                }
+                composable("washkind?id={id}", idArgument) { entry ->
+                    val noticesOff = (Build.VERSION.SDK_INT < 33 || settings.notificationAsked) && !NotificationManagerCompat.from(context).areNotificationsEnabled()
+                    WashKindScreen(
+                        data, entry.id(), noticesOff,
+                        onSave = {
+                            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                                vm.saveWashKind(it)
+                                if (it.intervalMonths != null) askOnce()
+                            }
+                        },
+                        onDelete = { vm.deleteWashKind(it) },
+                        onClose = ::back,
                     )
                 }
                 composable("trip?id={id}", idArgument) { entry ->
@@ -350,9 +389,14 @@ fun AppNav(vm: CarViewModel) {
                     is Open.Receipt -> nav.navigate("fuel?id=-1&camera=true&photo=${Uri.encode(wanted.photo.toString())}")
                     Open.Link -> if (page != "car") nav.navigate("car")
                     Open.Backup -> if (page != "backup") nav.navigate("backup")
+                    Open.Wash -> if (page != "wash") nav.navigate("wash")
+                    Open.WriteWash -> if (page != "washrecord" || here.id() != null) {
+                        if (page != "wash") nav.navigate("wash")
+                        nav.navigate("washrecord?id=-1")
+                    }
                     Open.Parking -> {
                         park = true
-                        if (page in listOf("fuel", "maintenance", "item", "meter")) nav.navigate("home") else nav.popBackStack("home", false)
+                        if (page in listOf("fuel", "maintenance", "item", "meter", "washrecord", "washkind")) nav.navigate("home") else nav.popBackStack("home", false)
                     }
                 }
             }

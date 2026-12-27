@@ -132,6 +132,7 @@ class HomeActions(
     val items: () -> Unit,
     val settings: () -> Unit,
     val meter: () -> Unit,
+    val wash: () -> Unit,
     val photo: () -> Unit,
     val startTrip: () -> Unit,
     val stopTrip: () -> Unit,

@@ -163,7 +163,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, backup: AutoBackupSt
             LinkLine(R.drawable.ic_import, "読み込む", "書き出したファイルの中身に置き換えます") {
                 importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             }
-            LinkLine(R.drawable.ic_trash, "走行の記録をまとめて消す", "走行 ${data.summaries.size} 件。給油と整備は残ります") { if (data.summaries.isEmpty() && data.trips.isEmpty()) actions.tell("走行の記録はありません") else clearing = true }
+            LinkLine(R.drawable.ic_trash, "走行の記録をまとめて消す", "走行 ${data.summaries.size} 件。給油・整備・洗車は残ります") { if (data.summaries.isEmpty() && data.trips.isEmpty()) actions.tell("走行の記録はありません") else clearing = true }
         }
 
         Heading("このアプリについて")
@@ -174,7 +174,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, backup: AutoBackupSt
             LinkLine(R.drawable.ic_book, "ライセンス", "アプリ・書体・地図・絵", onClick = actions.licenses)
         }
         Text(
-            "外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）です。給油・整備・通った道の内容は、「自動の控え」か「書き出す」で端末の外の保存先を選んだときだけ、そこへ送られます。駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。" +
+            "外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）です。給油・整備・洗車・通った道の内容は、「自動の控え」か「書き出す」で端末の外の保存先を選んだときだけ、そこへ送られます。駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。" +
                 "端末の Google バックアップが有効なら、通った道・場所・車の写真を除く記録がバックアップに入ります。",
             style = textStyle(13, line = 1.65f), color = c.sub, modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
         )
@@ -187,7 +187,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, backup: AutoBackupSt
             title = { Text("記録を書き出す", style = textStyle(19, FontWeight.Bold)) },
             text = {
                 Column {
-                    Text("給油・整備・項目と、走行の日時と距離を書き出します。", style = textStyle(14, line = 1.65f))
+                    Text("給油・整備・洗車と、走行の日時と距離を書き出します。", style = textStyle(14, line = 1.65f))
                     Row(
                         Modifier.fillMaxWidth().padding(top = 8.dp).toggleable(withPaths, role = Role.Checkbox) { withPaths = it }.heightIn(min = 56.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -218,11 +218,13 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, backup: AutoBackupSt
     }
     if (pendingImport != null) {
         val trips = pendingImport.trips
+        val wash = pendingImport.wash
         Ask(
             "今のデータを置き換えますか",
             "読み込むファイル：給油 ${pendingImport.fuel.size} 件・整備 ${pendingImport.records.size} 件・項目 ${pendingImport.items.size} 件" +
-                (if (trips != null) "・走行 ${trips.size} 件" else "") +
-                "\n\n今の給油 ${data.fuel.size} 件・整備 ${data.records.size} 件" + (if (trips != null) "・走行 ${data.summaries.size} 件" else "") + " は消えます。元に戻せません。" +
+                (if (wash != null) "・洗車 ${wash.records.size} 件" else "") + (if (trips != null) "・走行 ${trips.size} 件" else "") +
+                "\n\n今の給油 ${data.fuel.size} 件・整備 ${data.records.size} 件" + (if (wash != null) "・洗車 ${data.wash.records.size} 件" else "") + (if (trips != null) "・走行 ${data.summaries.size} 件" else "") + " は消えます。元に戻せません。" +
+                (if (wash == null) "洗車の記録はそのまま残ります。" else "") +
                 (if (trips == null) "走行の記録はそのまま残ります。" else if (pendingImport.drive == null) "このファイルに通った道は入っていません。" else ""),
             "置き換える", "やめる", actions.cancelImport, actions.confirmImport,
         )

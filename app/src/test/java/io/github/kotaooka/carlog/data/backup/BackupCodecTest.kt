@@ -11,6 +11,9 @@ import io.github.kotaooka.carlog.domain.drive.NamedPlace
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
+import io.github.kotaooka.carlog.domain.model.WashLog
+import io.github.kotaooka.carlog.domain.model.WashRecord
+import io.github.kotaooka.carlog.domain.model.WashKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
@@ -163,5 +166,50 @@ class BackupCodecTest {
     fun `記録が何も無いことを見分ける`() {
         assertFalse(second.empty)
         assertTrue(second.copy(fuel = emptyList(), records = emptyList(), trips = emptyList(), readings = emptyList()).empty)
+    }
+
+    private val wash = WashLog(
+        listOf(WashKind(1, "洗車", null, 0), WashKind(4, "コーティング", 12, 1)),
+        listOf(
+            WashRecord(2, d("2026-12-01"), 6_600, true, "3 年持つもの", listOf(1, 4)),
+            WashRecord(3, d("2026-12-15"), 0, false, "", listOf(1)),
+            WashRecord(5, d("2026-12-20"), 0, null, "", listOf(1)),
+        ),
+    )
+
+    @Test
+    fun 洗車の記録と種類が書き出しと読み込みで変わらない() {
+        val r = BackupCodec.decode(BackupCodec.encode(snapshot.copy(wash = wash), "2026-12-27T09:00:00"))
+        assertEquals(wash, (r as BackupResult.Ok).snapshot.wash)
+    }
+
+    @Test
+    fun 洗車の欄が無いファイルは洗車なしとして読む() {
+        val text = BackupCodec.encode(snapshot, "2026-12-27T09:00:00")
+        assertTrue(!text.contains("wash"))
+        assertEquals(null, (BackupCodec.decode(text) as BackupResult.Ok).snapshot.wash)
+    }
+
+    @Test
+    fun 洗車の番号が重なったファイルは形式が違うと伝える() {
+        listOf(
+            wash.copy(records = wash.records.map { it.copy(id = 2) }),
+            wash.copy(kinds = wash.kinds.map { it.copy(id = 1) }),
+        ).forEach {
+            assertEquals(BackupResult.Error(BackupCodec.MSG_BROKEN), BackupCodec.decode(BackupCodec.encode(snapshot.copy(wash = it), "2026-12-27T09:00:00")))
+        }
+    }
+
+    @Test
+    fun 無い種類を指す洗車の記録はその種類だけを外す() {
+        val r = BackupCodec.decode(BackupCodec.encode(snapshot.copy(wash = wash.copy(kinds = wash.kinds.take(1))), "2026-12-27T09:00:00"))
+        assertEquals(listOf(listOf(1L), listOf(1L), listOf(1L)), (r as BackupResult.Ok).snapshot.wash!!.records.map { it.kindIds })
+    }
+
+    @Test
+    fun 洗車の記録だけでも空とはみなさない() {
+        val none = snapshot.copy(fuel = emptyList(), records = emptyList(), trips = null, readings = emptyList())
+        assertTrue(none.copy(wash = WashLog(wash.kinds, emptyList())).empty)
+        assertTrue(!none.copy(wash = wash).empty)
     }
 }
