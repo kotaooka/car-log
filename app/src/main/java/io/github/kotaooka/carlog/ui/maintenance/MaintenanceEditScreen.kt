@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,7 +51,7 @@ fun MaintenanceEditScreen(
 ) {
     val c = CarTheme.colors
     val original = editId?.let { id -> data.records.firstOrNull { it.id == id } }
-    var epochDay by rememberSaveable { mutableLongStateOf(original?.date?.toEpochDay() ?: data.today.toEpochDay()) }
+    var picked by rememberSaveable { mutableStateOf<Long?>(null) }
     var odo by rememberSaveable { mutableStateOf((original?.odometerKm ?: data.odometer?.km)?.let { Fmt.km(it) } ?: "") }
     var odoTouched by rememberSaveable { mutableStateOf(false) }
     var unsure by rememberSaveable { mutableStateOf(false) }
@@ -64,12 +63,13 @@ fun MaintenanceEditScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
 
-    val date = LocalDate.ofEpochDay(epochDay)
+    val date = picked?.let(LocalDate::ofEpochDay) ?: original?.date ?: data.today
+    val chosen = selected.filter { id -> data.items.any { it.id == id } }
     val km = Input.wholeNumber(odo)
     val yen = if (cost.isBlank()) 0 else Input.wholeNumber(cost)
     val previous = OdometerCheck.previousKm(data.fuel, data.records, date, excludeRecordId = original?.id)
     val below = km != null && OdometerCheck.isBelowPrevious(km, previous)
-    val draft = if (km != null && yen != null) MaintenanceRecord(original?.id ?: 0, date, km, yen, memo.trim(), selected.toList()) else null
+    val draft = if (km != null && yen != null) MaintenanceRecord(original?.id ?: 0, date, km, yen, memo.trim(), chosen) else null
     val changed = if (original != null) draft?.copy(itemIds = draft.itemIds.sorted()) != original.copy(itemIds = original.itemIds.sorted())
     else odoTouched || cost.isNotBlank() || memo.isNotBlank() || selected.toList() != listOfNotNull(itemId)
     val leave = { if (changed) leaving = true else onClose() }
@@ -97,7 +97,7 @@ fun MaintenanceEditScreen(
                 if (original == null) "整備を保存する" else "保存する",
                 {
                     tried = true
-                    if (draft != null && selected.isNotEmpty()) {
+                    if (draft != null && chosen.isNotEmpty()) {
                         onSave(draft, odoTouched || original == null && data.odometer?.estimated == false)
                         onClose()
                     }
@@ -107,7 +107,7 @@ fun MaintenanceEditScreen(
         },
     ) {
         Text("行った整備", style = textStyle(15, FontWeight.Bold), color = c.ink, modifier = Modifier.padding(start = 4.dp))
-        val missing = tried && selected.isEmpty()
+        val missing = tried && chosen.isEmpty()
         Text(
             if (missing) "1 つ以上選んでください" else "まとめて行ったものは、いくつでも選べます", style = textStyle(13),
             color = if (missing) c.warn else c.sub, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
@@ -119,7 +119,7 @@ fun MaintenanceEditScreen(
             }
         }
         Group {
-            DateLine("日付", date, data.today, null) { epochDay = it.toEpochDay() }
+            DateLine("日付", date, data.today, null) { picked = it.toEpochDay() }
             InputLine(
                 "総走行距離", odo,
                 {

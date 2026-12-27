@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,7 +109,7 @@ fun FuelEditScreen(
     var shooting by rememberSaveable { mutableStateOf(if (startWithCamera) ScanTarget.RECEIPT else null) }
     var shared by rememberSaveable { mutableStateOf(photo) }
     var scan by remember { mutableStateOf<Scan?>(null) }
-    var epochDay by rememberSaveable { mutableLongStateOf(original?.date?.toEpochDay() ?: data.today.toEpochDay()) }
+    var picked by rememberSaveable { mutableStateOf<Long?>(null) }
     var odo by rememberSaveable { mutableStateOf(original?.odometerKm?.let { Fmt.km(it) } ?: "") }
     var odoTouched by rememberSaveable { mutableStateOf(false) }
     var liters by rememberSaveable { mutableStateOf(original?.let { Input.litersText(it.centiliters) } ?: "") }
@@ -123,8 +122,8 @@ fun FuelEditScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
 
-    val date = LocalDate.ofEpochDay(epochDay)
-    val estimate = remember(epochDay, data.today, data.readings, data.summaries) {
+    val date = picked?.let(LocalDate::ofEpochDay) ?: original?.date ?: data.today
+    val estimate = remember(date, data.today, data.readings, data.summaries) {
         if (date >= data.today) data.odometer else OdometerEstimate.of(data.readings, data.summaries, date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
     }
     val guess = estimate?.km
@@ -167,7 +166,7 @@ fun FuelEditScreen(
                 } else {
                     val r = ReceiptParser.parse(lines, data.today)
                     if (r.readable) {
-                        r.date?.let { epochDay = it.value.toEpochDay() }
+                        r.date?.let { picked = it.value.toEpochDay() }
                         liters = r.centiliters?.let { Input.litersText(it.value) } ?: ""
                         unit = r.unitPriceDeciYen?.let { Input.deciYenText(it.value) } ?: ""
                         price = r.totalYen?.let { Fmt.km(it.value) } ?: ""
@@ -221,7 +220,7 @@ fun FuelEditScreen(
                 scan?.let { Receipt(it, Modifier.padding(bottom = 10.dp).onGloballyPositioned { at -> places[Cell.PHOTO] = at.boundsInRoot() }) }
                 Group {
                     DateLine("日付", date, data.today, doubt(Cell.DATE, date), field = Modifier.cell(Cell.DATE)) {
-                        epochDay = it.toEpochDay()
+                        picked = it.toEpochDay()
                         doubts = doubts - Cell.DATE
                     }
                     InputLine(
