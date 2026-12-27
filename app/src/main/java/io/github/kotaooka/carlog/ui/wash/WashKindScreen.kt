@@ -28,12 +28,13 @@ fun WashKindScreen(data: AppData, editId: Long?, noticesOff: Boolean, onSave: (W
     var name by rememberSaveable { mutableStateOf(original?.name ?: "") }
     var months by rememberSaveable { mutableStateOf(original?.intervalMonths?.toString() ?: "") }
     var tried by rememberSaveable { mutableStateOf(false) }
+    var saved by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
 
     val interval = Input.wholeNumber(months, 240)
     val bad = months.isNotBlank() && (interval == null || interval == 0)
-    val twin = data.wash.kinds.any { it.id != original?.id && it.name == name.trim() }
+    val twin = !saved && data.wash.kinds.any { it.id != original?.id && it.name == name.trim() }
     val draft = WashKind(original?.id ?: 0, name.trim(), interval, original?.sortOrder ?: data.wash.nextOrder)
     val changed = if (original != null) draft != original || bad else name.isNotBlank() || months.isNotBlank()
     BackHandler(changed) { leaving = true }
@@ -47,6 +48,7 @@ fun WashKindScreen(data: AppData, editId: Long?, noticesOff: Boolean, onSave: (W
                 {
                     tried = true
                     if (name.isNotBlank() && !twin && !bad) {
+                        saved = true
                         onSave(draft)
                         onClose()
                     }

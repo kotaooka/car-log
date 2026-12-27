@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -189,7 +191,9 @@ class Repository(private val dao: CarDao, val settings: Settings) {
 
     val wash: Flow<WashLog> = combine(dao.washKinds(), dao.washRecords(), dao.washLinks(), ::toWash)
 
-    suspend fun seedIfNeeded() {
+    private val seeding = Mutex()
+
+    suspend fun seedIfNeeded() = seeding.withLock {
         if (!settings.itemsSeeded) {
             if (dao.itemsNow().isEmpty()) dao.insertItems(DefaultItems.items().map { it.toEntity() })
             settings.itemsSeeded = true
@@ -250,6 +254,7 @@ class Repository(private val dao: CarDao, val settings: Settings) {
     suspend fun deleteItem(id: Long) = dao.deleteItem(id)
 
     suspend fun snapshot(): Snapshot {
+        seedIfNeeded()
         val fuel = dao.fuelNow().map { it.toModel() }
         val records = toRecords(dao.recordsNow(), dao.recordItemsNow())
         val items = dao.itemsNow().map { it.toModel() }
@@ -278,9 +283,8 @@ class Repository(private val dao: CarDao, val settings: Settings) {
         AppColor.of(s.carPaint)?.let(settings::setAppColor)
         if (s.trips != null) settings.setTankLiters(s.tankLiters)
         settings.itemsSeeded = true
-        if (s.wash != null) settings.washSeeded = s.wash.kinds.isNotEmpty()
-        seedIfNeeded()
-        settings.notifiedKeys = emptySet()
+        if (s.wash != null) settings.washSeeded = true
+        settings.notifiedKeys = if (s.wash != null) emptySet() else settings.notifiedKeys.filter { it.startsWith("wash") }.toSet()
     }
 
     private fun toRecords(r: List<RecordEntity>, links: List<RecordItemEntity>): List<MaintenanceRecord> {

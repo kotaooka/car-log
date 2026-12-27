@@ -174,7 +174,7 @@ fun SettingsScreen(data: AppData, pendingImport: Snapshot?, backup: AutoBackupSt
             LinkLine(R.drawable.ic_book, "ライセンス", "アプリ・書体・地図・絵", onClick = actions.licenses)
         }
         Text(
-            "外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）です。給油・整備・通った道の内容は、「自動の控え」か「書き出す」で端末の外の保存先を選んだときだけ、そこへ送られます。駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。" +
+            "外へ送るのは、上の「地図と地名」と、写真の読み取りで使う ML Kit の動作の情報（機種や処理時間など）です。給油・整備・洗車・通った道の内容は、「自動の控え」か「書き出す」で端末の外の保存先を選んだときだけ、そこへ送られます。駐車位置の「地図アプリで開く」を押すと、その場所を端末の地図アプリに渡します。" +
                 "端末の Google バックアップが有効なら、通った道・場所・車の写真を除く記録がバックアップに入ります。",
             style = textStyle(13, line = 1.65f), color = c.sub, modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
         )

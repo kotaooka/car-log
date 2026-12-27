@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,7 +54,7 @@ fun WashEditScreen(
 ) {
     val c = CarTheme.colors
     val original = editId?.let { id -> data.wash.records.firstOrNull { it.id == id } }
-    var epochDay by rememberSaveable { mutableLongStateOf(original?.date?.toEpochDay() ?: data.today.toEpochDay()) }
+    var picked by rememberSaveable { mutableStateOf<Long?>(null) }
     var selected by rememberSaveable { mutableStateOf(original?.kindIds?.toLongArray() ?: LongArray(0)) }
     var cost by rememberSaveable { mutableStateOf(original?.costYen?.takeIf { it > 0 }?.let { Fmt.km(it) } ?: "") }
     var atShop by rememberSaveable { mutableStateOf(original?.atShop) }
@@ -65,11 +64,12 @@ fun WashEditScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
 
-    val date = LocalDate.ofEpochDay(epochDay)
+    val date = picked?.let(LocalDate::ofEpochDay) ?: original?.date ?: data.today
+    val chosen = selected.filter { id -> data.wash.kinds.any { it.id == id } }
     val yen = if (cost.isBlank()) 0 else Input.wholeNumber(cost)
-    val draft = yen?.let { WashRecord(original?.id ?: 0, date, it, atShop, memo.trim(), selected.toList()) }
+    val draft = yen?.let { WashRecord(original?.id ?: 0, date, it, atShop, memo.trim(), chosen) }
     val changed = if (original != null) draft?.copy(kindIds = draft.kindIds.sorted()) != original.copy(kindIds = original.kindIds.sorted())
-    else selected.isNotEmpty() || cost.isNotBlank() || atShop != null || memo.isNotBlank()
+    else chosen.isNotEmpty() || cost.isNotBlank() || atShop != null || memo.isNotBlank()
     BackHandler(changed) { leaving = true }
 
     FormPage(
@@ -80,7 +80,7 @@ fun WashEditScreen(
                 if (original == null) "洗車を保存する" else "保存する",
                 {
                     tried = true
-                    if (draft != null && selected.isNotEmpty()) {
+                    if (draft != null && chosen.isNotEmpty()) {
                         onSave(draft)
                         onClose()
                     }
@@ -89,7 +89,7 @@ fun WashEditScreen(
             )
         },
     ) {
-        val missing = tried && selected.isEmpty()
+        val missing = tried && chosen.isEmpty()
         Text("やったこと", style = textStyle(15, FontWeight.Bold), color = c.ink, modifier = Modifier.padding(start = 4.dp))
         Text(
             if (missing) "1 つ以上選んでください" else "同じ日にやったものは、いくつでも選べます", style = textStyle(13),
@@ -103,7 +103,7 @@ fun WashEditScreen(
             ChoiceChip("種類を足す", false, { naming = true }, R.drawable.ic_pick)
         }
         Group {
-            DateLine("日付", date, data.today, if (date.isAfter(data.today)) "先の日付です。その日が来るまで、前回の日数には数えません" else null) { epochDay = it.toEpochDay() }
+            DateLine("日付", date, data.today, if (date.isAfter(data.today)) "先の日付です。その日が来るまで、前回の日数には数えません" else null) { picked = it.toEpochDay() }
             ChoiceLine("どこで", listOf(false, true), atShop, { placeText(it)!! }) { atShop = it }
             InputLine(
                 "費用", cost, { cost = it.filter { ch -> ch.isDigit() || ch == ',' } }, "円", placeholder = "0",
