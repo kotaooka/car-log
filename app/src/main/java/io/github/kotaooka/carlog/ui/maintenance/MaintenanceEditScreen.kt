@@ -5,11 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +25,7 @@ import io.github.kotaooka.carlog.domain.receipt.OdometerParser
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.Fmt
 import io.github.kotaooka.carlog.ui.components.Ask
+import io.github.kotaooka.carlog.ui.components.ChoiceChip
 import io.github.kotaooka.carlog.ui.components.DateLine
 import io.github.kotaooka.carlog.ui.components.FormPage
 import io.github.kotaooka.carlog.ui.components.Heading
@@ -118,15 +115,7 @@ fun MaintenanceEditScreen(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 14.dp)) {
             data.items.forEach { item ->
                 val on = item.id in selected
-                FilterChip(
-                    on, { selected = if (on) selected.filter { it != item.id }.toLongArray() else selected + item.id },
-                    label = { Text(item.name, style = textStyle(14, if (on) FontWeight.Bold else FontWeight.Medium)) },
-                    leadingIcon = if (on) ({ Glyph(R.drawable.ic_ok, 18.dp, c.bg) }) else null,
-                    shape = CircleShape,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.ink, selectedLabelColor = c.bg, containerColor = c.raised, labelColor = c.ink),
-                    border = FilterChipDefaults.filterChipBorder(true, on, borderColor = c.edge),
-                )
+                ChoiceChip(item.name, on, { selected = if (on) selected.filter { it != item.id }.toLongArray() else selected + item.id })
             }
         }
         Group {

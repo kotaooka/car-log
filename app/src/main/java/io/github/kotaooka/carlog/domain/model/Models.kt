@@ -45,4 +45,6 @@ data class WashRecord(
     val kindIds: List<Long>,
 )
 
-data class WashLog(val kinds: List<WashKind> = emptyList(), val records: List<WashRecord> = emptyList())
+data class WashLog(val kinds: List<WashKind> = emptyList(), val records: List<WashRecord> = emptyList()) {
+    val nextOrder: Int get() = (kinds.maxOfOrNull { it.sortOrder } ?: -1) + 1
+}

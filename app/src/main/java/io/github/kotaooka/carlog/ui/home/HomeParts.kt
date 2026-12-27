@@ -161,6 +161,7 @@ private fun HomeMenu(actions: HomeActions) {
             listOf(
                 Triple(R.drawable.ic_chart, "グラフ", actions.charts),
                 Triple(R.drawable.ic_map, "走った道", actions.roads),
+                Triple(R.drawable.ic_wash, "洗車", actions.wash),
                 Triple(R.drawable.ic_wrench, "整備の項目", actions.items),
                 Triple(R.drawable.ic_gauge, "メーターの値を入れる", actions.meter),
                 Triple(R.drawable.ic_sliders, "設定", actions.settings),

@@ -95,7 +95,7 @@ fun ChartsScreen(data: AppData, onBack: () -> Unit) {
     val start = end.minusMonths(11).atDay(1)
     val segments = remember(data.fuel, start) { FuelEconomy.segments(data.fuel).filter { !it.endDate.isBefore(start) }.sortedBy { it.endDate } }
     val average = remember(data.fuel) { FuelEconomy.averageKmPerL(data.fuel) }
-    val costs = remember(data.fuel, data.records, end) { CostSummary.monthly(data.fuel, data.records, end) }
+    val costs = remember(data.fuel, data.records, data.wash, end) { CostSummary.monthly(data.fuel, data.records, end, wash = data.wash.records) }
     val driven = remember(data.summaries, end) { TripStats.monthlyKm(data.summaries, end, ZoneId.systemDefault()) }
     val found = remember(data) { insights(data) }
     FormPage("グラフ", onBack, close = false) {
@@ -110,7 +110,7 @@ fun ChartsScreen(data: AppData, onBack: () -> Unit) {
             if (driven.all { it.second == 0.0 }) Empty("走行を記録すると、月ごとの距離が出ます") else Distance(driven)
         }
         Section("費用") {
-            if (costs.all { it.totalYen == 0 }) Empty("給油や整備を記録すると、月ごとの費用が出ます") else Cost(costs)
+            if (costs.all { it.totalYen == 0 }) Empty("給油・整備・洗車を記録すると、月ごとの費用が出ます") else Cost(costs)
         }
     }
 }
@@ -334,7 +334,7 @@ private fun Cost(months: List<MonthCost>) {
     Headline(Fmt.km(m.totalYen), "円", monthText(m.month))
     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         Key(c.chartFuel, "燃料 ${Fmt.km(m.fuelYen)} 円")
-        Key(c.chartMaint, "整備 ${Fmt.km(m.maintenanceYen)} 円")
+        Key(c.chartMaint, "整備・洗車 ${Fmt.km(m.maintenanceYen)} 円")
     }
     Bars(
         "月ごとの費用の積み上げ棒グラフ。12 か月の合計 ${Fmt.km(months.sumOf { it.totalYen })} 円", months.map { it.month }, months.map { it.totalYen.toDouble() }, ::axisYen, picked, { picked = it }, 46f,
@@ -346,7 +346,7 @@ private fun Cost(months: List<MonthCost>) {
         bar(c.chartMaint, x, y(e.totalYen.toDouble()), w, mid - y(e.totalYen.toDouble()) - gap, true)
     }
     Table(
-        listOf("月", "燃料", "整備", "合計"),
+        listOf("月", "燃料", "整備・洗車", "合計"),
         months.reversed().filter { it.totalYen > 0 }.map { listOf("${it.month.year}/${it.month.monthValue}", Fmt.km(it.fuelYen), Fmt.km(it.maintenanceYen), Fmt.km(it.totalYen)) },
     )
 }

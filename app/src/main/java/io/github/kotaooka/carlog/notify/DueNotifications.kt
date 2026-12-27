@@ -18,6 +18,8 @@ import io.github.kotaooka.carlog.domain.Forecast
 import io.github.kotaooka.carlog.domain.MaintenanceDue
 import io.github.kotaooka.carlog.domain.NotificationPlanner
 import io.github.kotaooka.carlog.domain.OdometerEstimate
+import io.github.kotaooka.carlog.domain.PlannedNotice
+import io.github.kotaooka.carlog.domain.WashStatus
 import io.github.kotaooka.carlog.widget.CarWidget
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -30,6 +32,7 @@ import java.util.concurrent.TimeUnit
 
 object DueNotifications {
     private const val CHANNEL = "due"
+    private const val WASH = "wash"
     private const val GROUP_ID = -1
     private const val WORK = "due-check"
     private val lock = Mutex()
@@ -57,22 +60,29 @@ object DueNotifications {
         val dues = s.items.map { MaintenanceDue.compute(it, s.records, today, km) }
         val sent = NotificationPlanner.prune(repo.settings.notifiedKeys, today, dues)
         val notices = NotificationPlanner.plan(dues, today, sent, Forecast.kmPerDay(readings, trips, System.currentTimeMillis()))
-        NotificationPlanner.shown(notices).forEach { n ->
-            val notification = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
+        val washes = NotificationPlanner.wash(s.wash?.let { WashStatus.of(it.kinds, it.records, today) }.orEmpty(), sent)
+        if (!post(context, manager, NotificationPlanner.shown(notices), CHANNEL, null, R.drawable.ic_notification) { Open.Care(it.itemId) }) return@withLock
+        if (!post(context, manager, NotificationPlanner.shown(washes, "洗車"), WASH, WASH, R.drawable.ic_wash_mark) { Open.Wash }) return@withLock
+        repo.settings.notifiedKeys = sent + (notices + washes).map { it.key }
+    }
+
+    private fun post(context: Context, manager: NotificationManagerCompat, notices: List<PlannedNotice>, channel: String, tag: String?, icon: Int, open: (PlannedNotice) -> Open): Boolean {
+        notices.forEach { n ->
+            val notification = NotificationCompat.Builder(context, channel)
+                .setSmallIcon(icon)
                 .setContentTitle(n.title)
                 .setContentText(n.text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(n.text))
-                .setContentIntent(Opens.pending(context, Open.Care(n.itemId)))
+                .setContentIntent(Opens.pending(context, open(n)))
                 .setAutoCancel(true)
                 .build()
             try {
-                manager.notify(n.itemId?.toInt() ?: GROUP_ID, notification)
+                manager.notify(tag, n.itemId?.toInt() ?: GROUP_ID, notification)
             } catch (e: SecurityException) {
-                return@withLock
+                return false
             }
         }
-        repo.settings.notifiedKeys = sent + notices.map { it.key }
+        return true
     }
 
     private fun ensureChannel(context: Context) {
@@ -80,6 +90,11 @@ object DueNotifications {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "整備のお知らせ", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "整備の 7 日前と当日、距離で残り 500 km と次回の距離に着いたときに知らせます"
+            },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(WASH, "洗車のお知らせ", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "間隔を決めた洗車・ワックスなどの 7 日前と当日に知らせます"
             },
         )
     }

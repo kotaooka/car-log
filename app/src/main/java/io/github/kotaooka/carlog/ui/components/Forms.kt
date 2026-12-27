@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -28,6 +30,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -253,6 +257,36 @@ fun SwitchLine(label: String, hint: String?, on: Boolean, modifier: Modifier = M
                 checkedTrackColor = c.ink, checkedThumbColor = c.surface, uncheckedTrackColor = c.track, uncheckedThumbColor = c.surface, uncheckedBorderColor = c.lead,
             ),
         )
+    }
+    HorizontalDivider(color = c.track)
+}
+
+@Composable
+fun ChoiceChip(label: String, on: Boolean, onClick: () -> Unit, icon: Int? = null) {
+    val c = CarTheme.colors
+    val mark = if (on) R.drawable.ic_ok else icon
+    FilterChip(
+        on, onClick,
+        label = { Text(label, style = textStyle(14, if (on) FontWeight.Bold else FontWeight.Medium)) },
+        leadingIcon = if (mark != null) ({ Glyph(mark, 18.dp, if (on) c.bg else c.accent) }) else null,
+        shape = CircleShape,
+        modifier = Modifier.heightIn(min = 48.dp),
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.ink, selectedLabelColor = c.bg, containerColor = c.raised, labelColor = c.ink),
+        border = FilterChipDefaults.filterChipBorder(true, on, borderColor = c.edge),
+    )
+}
+
+@Composable
+fun <T> ChoiceLine(label: String, options: List<T>, selected: T?, text: (T) -> String, onChange: (T?) -> Unit) {
+    val c = CarTheme.colors
+    FlowRow(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = textStyle(15), color = c.ink, modifier = Modifier.padding(end = 12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { option -> ChoiceChip(text(option), option == selected, { onChange(if (option == selected) null else option) }) }
+        }
     }
     HorizontalDivider(color = c.track)
 }

@@ -112,6 +112,7 @@ class CareActions(
     val write: () -> Unit,
     val item: (Long) -> Unit,
     val add: () -> Unit,
+    val wash: () -> Unit,
 )
 
 private class Geo(val at: Offset, val scale: Float, val left: Boolean, val dot: Offset, val line: Float)
@@ -373,7 +374,17 @@ fun CareScreen(data: AppData, first: Long?, actions: CareActions) {
             RoundButton(if (chosen != null) "車全体に戻る" else "戻る", { if (chosen != null) unfocus() else if (sheet.targetValue > 0f) scope.launch { setSheet(false) } else actions.back() }) {
                 Glyph(R.drawable.ic_back)
             }
-            Text("整備", style = textStyle(20, FontWeight.Bold), color = c.ink, modifier = Modifier.padding(start = 14.dp).semantics { heading() })
+            Text("整備", style = textStyle(20, FontWeight.Bold), color = c.ink, modifier = Modifier.weight(1f).padding(start = 14.dp).semantics { heading() })
+            if (chosen == null) {
+                Row(
+                    Modifier.clip(CircleShape).background(c.raised).border(1.dp, c.edge, CircleShape).clickable(role = Role.Button, onClickLabel = "洗車の画面を開く", onClick = actions.wash)
+                        .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Glyph(R.drawable.ic_wash, 20.dp)
+                    Text("洗車", style = textStyle(14, FontWeight.Bold), color = c.ink, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
         }
 
         val mainAlpha by remember { derivedStateOf { (1f - sheet.value * 3f).coerceIn(0f, 1f) } }

@@ -114,6 +114,6 @@ object Insights {
             m.totalYen > 0 -> "${name}の費用は ${number(m.totalYen)} 円でした"
             else -> return null
         }
-        return Insight(InsightKind.MONTH, "month:${m.month}", title, "燃料 ${number(m.fuelYen)} 円、整備 ${number(m.maintenanceYen)} 円。距離は記録した走行の合計です")
+        return Insight(InsightKind.MONTH, "month:${m.month}", title, "燃料 ${number(m.fuelYen)} 円、整備・洗車 ${number(m.maintenanceYen)} 円。距離は記録した走行の合計です")
     }
 }
