@@ -2,6 +2,7 @@ package io.github.kotaooka.carlog.data.backup
 
 import io.github.kotaooka.carlog.data.DriveSnapshot
 import io.github.kotaooka.carlog.data.DriveTrip
+import io.github.kotaooka.carlog.data.PhotoSnapshot
 import io.github.kotaooka.carlog.data.Snapshot
 import io.github.kotaooka.carlog.domain.OdometerReading
 import io.github.kotaooka.carlog.domain.TripSummary
@@ -133,5 +134,26 @@ class BackupCodecTest {
     @Test
     fun `3 版は新しい版として断る`() {
         assertEquals(BackupResult.Error(BackupCodec.MSG_NEWER), BackupCodec.decode("""{"app":"io.github.kotaooka.carlog","formatVersion":3}"""))
+    }
+
+    @Test
+    fun `車の写真を含めた書き出しは写真と位置が元に戻る`() {
+        val with = second.copy(photo = PhotoSnapshot("AQIDBA==", 0.25f, 0.75f, 1.5f))
+        assertEquals(with, (BackupCodec.decode(BackupCodec.encode(with, "")) as BackupResult.Ok).snapshot)
+    }
+
+    @Test
+    fun `写真を含めない書き出しには写真の欄が無い`() = assertFalse(BackupCodec.encode(second, "").contains("carPhoto"))
+
+    @Test
+    fun `同じ中身の指紋は同じで、変わると変わる`() {
+        assertEquals(second.hashCode(), (BackupCodec.decode(BackupCodec.encode(second, "")) as BackupResult.Ok).snapshot.hashCode())
+        assertFalse(second.hashCode() == second.copy(tankLiters = 44).hashCode())
+    }
+
+    @Test
+    fun `記録が何も無いことを見分ける`() {
+        assertFalse(second.empty)
+        assertTrue(second.copy(fuel = emptyList(), records = emptyList(), trips = emptyList(), readings = emptyList()).empty)
     }
 }

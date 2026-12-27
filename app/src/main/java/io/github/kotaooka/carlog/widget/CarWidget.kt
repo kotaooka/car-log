@@ -1,5 +1,13 @@
 package io.github.kotaooka.carlog.widget
 
+import io.github.kotaooka.carlog.ui.care.CarLine
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -21,7 +29,6 @@ import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
@@ -30,7 +37,7 @@ import io.github.kotaooka.carlog.Open
 import io.github.kotaooka.carlog.Opens
 import io.github.kotaooka.carlog.R
 import io.github.kotaooka.carlog.data.Repository
-import io.github.kotaooka.carlog.domain.CarPaint
+import io.github.kotaooka.carlog.domain.AppColor
 import io.github.kotaooka.carlog.domain.CarPhoto
 import io.github.kotaooka.carlog.domain.Due
 import io.github.kotaooka.carlog.domain.MaintenanceDue
@@ -39,7 +46,6 @@ import io.github.kotaooka.carlog.domain.OdometerEstimate
 import io.github.kotaooka.carlog.domain.Range
 import io.github.kotaooka.carlog.domain.RangeEstimate
 import io.github.kotaooka.carlog.ui.Fmt
-import io.github.kotaooka.carlog.ui.car.firstCar
 import io.github.kotaooka.carlog.ui.items.remainingText
 import io.github.kotaooka.carlog.ui.theme.CarColors
 import io.github.kotaooka.carlog.ui.theme.carColors
@@ -75,13 +81,14 @@ class CarWidget : AppWidgetProvider() {
 
     companion object {
         private const val CAR_WIDTH = 520
+        private const val LINE_HEIGHT = 260
         private const val PHOTO_HEIGHT = 390
         private const val PHOTO_ROUND = 44f
         private const val SETTLE_MS = 800L
         private const val WIDE_DP = 240
         private const val SHORT_DP = 210
         private const val TALL_DP = 150
-        private var cars: Triple<Pair<CarPaint, CarPhoto?>, Bitmap, Bitmap>? = null
+        private var cars: Triple<Pair<AppColor, CarPhoto?>, Bitmap, Bitmap>? = null
         private val lock = Mutex()
 
         fun name(context: Context) = ComponentName(context, CarWidget::class.java)
@@ -92,7 +99,7 @@ class CarWidget : AppWidgetProvider() {
             combine(
                 combine(repo.fuel, repo.records, repo.items) { a, b, c -> listOf(a, b, c) },
                 combine(repo.readings, repo.trips) { a, b -> a to b },
-                combine(repo.settings.tankLiters, repo.settings.carPaint, repo.settings.carPhoto) { a, b, c -> Triple(a, b, c) },
+                combine(repo.settings.tankLiters, repo.settings.appColor, repo.settings.carPhoto) { a, b, c -> Triple(a, b, c) },
             ) { a, b, c -> Triple(a, b, c) }.collectLatest {
                 delay(SETTLE_MS)
                 refresh(context)
@@ -117,12 +124,12 @@ class CarWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val repo = (context as CarLogApp).repository
             val facts = facts(repo)
-            val paint = repo.settings.carPaint.value
+            val paint = repo.settings.appColor.value
             val photo = repo.settings.carPhoto.value
+            val colors = paint.let { carColors(false, it) to carColors(true, it) }
             val (_, day, night) = cars?.takeIf { it.first == paint to photo }
                 ?: (photo?.let { photo(context, it) }?.let { Triple(paint to photo, it, it) }
-                    ?: Triple(paint to photo, car(context, paint, false) ?: return@withLock, car(context, paint, true) ?: return@withLock)).also { if (photo == null || it.second === it.third) cars = it }
-            val colors = repo.settings.carPaint.value.let { carColors(false, it) to carColors(true, it) }
+                    ?: Triple(paint to photo, car(colors.first), car(colors.second))).also { if (photo == null || it.second === it.third) cars = it }
             ids.forEach { id ->
                 val views = if (Build.VERSION.SDK_INT >= 31) {
                     RemoteViews(
@@ -197,15 +204,15 @@ class CarWidget : AppWidgetProvider() {
             return out
         }
 
-        private fun car(context: Context, paint: CarPaint, dark: Boolean): Bitmap? {
-            val config = Configuration(context.resources.configuration).apply {
-                uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        private fun car(colors: CarColors): Bitmap {
+            val out = createBitmap(CAR_WIDTH, LINE_HEIGHT)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(out.asImageBitmap()), Size(CAR_WIDTH.toFloat(), LINE_HEIGHT.toFloat())) {
+                withTransform({
+                    translate(CAR_WIDTH / 2f, LINE_HEIGHT / 2f)
+                    rotate(-90f, Offset.Zero)
+                }) { CarLine().draw(this, colors) }
             }
-            val whole = firstCar(context.createConfigurationContext(config).resources, paint, dark).asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false) ?: return null
-            val left = whole.width * 4 / 100
-            val top = whole.height * 32 / 100
-            val cut = Bitmap.createBitmap(whole, left, top, whole.width - left * 2, whole.height * 55 / 100)
-            return cut.scale(CAR_WIDTH, CAR_WIDTH * cut.height / cut.width)
+            return out
         }
     }
 }

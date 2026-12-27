@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog
 
+import io.github.kotaooka.carlog.data.backup.AutoBackup
 import android.app.Application
 import io.github.kotaooka.carlog.data.AppDatabase
 import io.github.kotaooka.carlog.data.CarPhotos
@@ -25,6 +26,8 @@ class CarLogApp : Application() {
 
     val drive: DriveStore by lazy { DriveStore(DriveDatabase.build(this).dao()) }
 
+    val autoBackup: AutoBackup by lazy { AutoBackup(this, repository, drive, carPhotos) }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun syncTrips() {
@@ -45,6 +48,7 @@ class CarLogApp : Application() {
         super.onCreate()
         syncTrips()
         DueNotifications.schedule(this)
+        autoBackup.schedule()
         scope.launch { Opens.publishShortcuts(this@CarLogApp) }
         scope.launch { CarWidget.watch(this@CarLogApp, repository) }
     }

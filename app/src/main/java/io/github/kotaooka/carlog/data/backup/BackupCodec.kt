@@ -1,5 +1,6 @@
 package io.github.kotaooka.carlog.data.backup
 
+import io.github.kotaooka.carlog.data.PhotoSnapshot
 import io.github.kotaooka.carlog.data.DriveSnapshot
 import io.github.kotaooka.carlog.data.DriveTrip
 import io.github.kotaooka.carlog.data.Snapshot
@@ -40,7 +41,11 @@ private data class BackupFile(
     val trips: List<TripDto>? = null,
     val odometerReadings: List<ReadingDto> = emptyList(),
     val drive: DriveDto? = null,
+    val carPhoto: PhotoDto? = null,
 )
+
+@Serializable
+private data class PhotoDto(val data: String, val x: Float = 0.5f, val y: Float = 0.5f, val zoom: Float = 1f)
 
 @Serializable
 private data class TripDto(val startedAtMs: Long, val endedAtMs: Long, val meters: Double)
@@ -150,6 +155,7 @@ object BackupCodec {
                     d.places.map { PlaceDto(it.name, it.lat, it.lon) },
                 )
             },
+            carPhoto = s.photo?.let { PhotoDto(it.data, it.x, it.y, it.zoom) },
         )
 
     fun decode(text: String): BackupResult {
@@ -194,6 +200,7 @@ object BackupCodec {
                             d.places.map { NamedPlace(0, it.name, it.lat, it.lon) },
                         )
                     },
+                    photo = f.carPhoto?.let { PhotoSnapshot(it.data, it.x, it.y, it.zoom) },
                 ),
             )
         } catch (e: Exception) {

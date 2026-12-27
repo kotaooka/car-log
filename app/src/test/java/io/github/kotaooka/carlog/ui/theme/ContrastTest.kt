@@ -1,7 +1,7 @@
 package io.github.kotaooka.carlog.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import io.github.kotaooka.carlog.domain.CarPaint
+import io.github.kotaooka.carlog.domain.AppColor
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
@@ -16,8 +16,8 @@ class ContrastTest {
     private fun need(name: String, a: Color, b: Color, min: Double) = ratio(a, b).let { assertTrue("$name: %.2f".format(it), it >= min) }
 
     @Test
-    fun `どの車の色でも、明暗のどちらでも文字が読める`() {
-        for (dark in listOf(false, true)) for (paint in CarPaint.entries) {
+    fun `どの色でも、明暗のどちらでも文字が読める`() {
+        for (dark in listOf(false, true)) for (paint in AppColor.entries) {
             val c = carColors(dark, paint)
             for ((ground, color) in listOf("bg" to c.bg, "surface" to c.surface, "raised" to c.raised)) {
                 val at = "$paint dark=$dark $ground"

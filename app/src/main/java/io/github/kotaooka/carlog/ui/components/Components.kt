@@ -65,6 +65,18 @@ fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: 
 }
 
 @Composable
+fun Notice(title: String, text: String, modifier: Modifier = Modifier) {
+    val c = CarTheme.colors
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).border(1.5.dp, c.warn, RoundedCornerShape(18.dp)).semantics(mergeDescendants = true) { }.padding(14.dp)) {
+        Icon(ImageVector.vectorResource(R.drawable.ic_warn), contentDescription = null, tint = c.warn, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, style = textStyle(15, FontWeight.Bold), color = c.ink)
+            Text(text, style = textStyle(13, line = 1.6f), color = c.sub, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = CarTheme.colors
     Button(

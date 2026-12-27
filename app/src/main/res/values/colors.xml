@@ -8,4 +8,5 @@
     <color name="widget_warn">#A84B00</color>
     <color name="widget_fill">#1B57CC</color>
     <color name="widget_on_fill">#FFFFFF</color>
+    <color name="widget_line">#D3DBE3</color>
 </resources>

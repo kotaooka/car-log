@@ -1,5 +1,7 @@
 package io.github.kotaooka.carlog.ui.welcome
 
+import io.github.kotaooka.carlog.ui.components.Heading
+import io.github.kotaooka.carlog.ui.car.RouteArt
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
@@ -51,10 +53,9 @@ import io.github.kotaooka.carlog.domain.Input
 import io.github.kotaooka.carlog.ui.AppData
 import io.github.kotaooka.carlog.ui.Fmt
 import io.github.kotaooka.carlog.ui.StopEasing
-import io.github.kotaooka.carlog.domain.CarPaint
-import io.github.kotaooka.carlog.ui.car.CarStage
-import io.github.kotaooka.carlog.ui.car.PaintSwatches
-import io.github.kotaooka.carlog.ui.theme.LocalCarPaint
+import io.github.kotaooka.carlog.domain.AppColor
+import io.github.kotaooka.carlog.ui.car.ColorSwatches
+import io.github.kotaooka.carlog.ui.theme.LocalAppColor
 import io.github.kotaooka.carlog.ui.components.Group
 import io.github.kotaooka.carlog.ui.components.InputLine
 import io.github.kotaooka.carlog.ui.components.PrimaryButton
@@ -68,7 +69,7 @@ import io.github.kotaooka.carlog.ui.theme.textStyle
 private const val STEPS = 4
 
 @Composable
-fun WelcomeScreen(data: AppData, onPaint: (CarPaint) -> Unit, onCar: (name: String, km: Int?, tank: Int?) -> Unit, onMap: (map: Boolean, places: Boolean) -> Unit, onDone: (linkCar: Boolean) -> Unit) {
+fun WelcomeScreen(data: AppData, onColor: (AppColor) -> Unit, onCar: (name: String, km: Int?, tank: Int?) -> Unit, onMap: (map: Boolean, places: Boolean) -> Unit, onDone: (linkCar: Boolean) -> Unit) {
     val c = CarTheme.colors
     var step by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf(data.carName) }
@@ -104,7 +105,7 @@ fun WelcomeScreen(data: AppData, onPaint: (CarPaint) -> Unit, onCar: (name: Stri
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
                 when (s) {
                     0 -> {
-                        CarStage(LocalCarPaint.current, Modifier.fillMaxWidth().height(250.dp))
+                        RouteArt(Modifier.fillMaxWidth().padding(top = 8.dp).height(220.dp))
                         Title("乗れば残り、\n撮れば記録になる", "car-log は、車の走行・給油・整備を手間なく残すアプリです。")
                         Point(R.drawable.ic_map, "走行を自動で記録", "車の Bluetooth とつながっている間、距離と道を残します")
                         Point(R.drawable.ic_fuel_camera, "レシートを撮って給油を記録", "量と金額を読み取り、燃費を出します")
@@ -112,8 +113,6 @@ fun WelcomeScreen(data: AppData, onPaint: (CarPaint) -> Unit, onCar: (name: Stri
                     }
                     1 -> {
                         Title("車のことを教えてください", "どれも後から変えられます。")
-                        CarStage(LocalCarPaint.current, Modifier.fillMaxWidth().height(170.dp))
-                        PaintSwatches(LocalCarPaint.current, onPaint, Modifier.padding(bottom = 8.dp))
                         Group {
                             InputLine("車の名前", name, { name = it.take(30) }, "", keyboard = KeyboardType.Text, numeric = false, placeholder = "例：マイカー")
                             InputLine(
@@ -122,6 +121,8 @@ fun WelcomeScreen(data: AppData, onPaint: (CarPaint) -> Unit, onCar: (name: Stri
                             )
                             InputLine("タンクの容量", tank, { tank = it.filter(Char::isDigit) }, "L", hint = "走れる距離の計算に使用", error = if (tried && tankBad) "1 から 200 までの数字で入れてください" else null)
                         }
+                        Heading("アプリの色")
+                        ColorSwatches(LocalAppColor.current, onColor)
                     }
                     2 -> {
                         Title("地図と地名を出しますか", "走った道を地図の上に出します。通信するので、出さないことも選べます。")

@@ -1,5 +1,13 @@
 package io.github.kotaooka.carlog.ui
 
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import io.github.kotaooka.carlog.ui.settings.BackupActions
+import io.github.kotaooka.carlog.ui.settings.BackupScreen
+import io.github.kotaooka.carlog.ui.home.HomeAlert
+import io.github.kotaooka.carlog.notify.Alerts
+import io.github.kotaooka.carlog.drive.CarLink
+import io.github.kotaooka.carlog.domain.Trouble
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -49,7 +57,7 @@ import io.github.kotaooka.carlog.domain.InsightKind
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
 import io.github.kotaooka.carlog.drive.TripService
 import io.github.kotaooka.carlog.notify.DueNotifications
-import io.github.kotaooka.carlog.ui.car.PaintScreen
+import io.github.kotaooka.carlog.ui.car.ColorScreen
 import io.github.kotaooka.carlog.ui.car.PhotoScreen
 import io.github.kotaooka.carlog.ui.care.CareActions
 import io.github.kotaooka.carlog.ui.care.CareScreen
@@ -69,7 +77,7 @@ import io.github.kotaooka.carlog.ui.settings.LicensesScreen
 import io.github.kotaooka.carlog.ui.settings.SettingsActions
 import io.github.kotaooka.carlog.ui.settings.SettingsScreen
 import io.github.kotaooka.carlog.ui.theme.CarTheme
-import io.github.kotaooka.carlog.ui.theme.LocalCarPaint
+import io.github.kotaooka.carlog.ui.theme.LocalAppColor
 import io.github.kotaooka.carlog.ui.theme.textStyle
 import io.github.kotaooka.carlog.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.launch
@@ -78,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 
+private const val LOOK_AGAIN_MS = 10_000L
 private val idArgument = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L })
 
 private fun NavBackStackEntry.id(name: String = "id"): Long? = arguments?.getLong(name)?.takeIf { it > 0 }
@@ -138,7 +147,7 @@ fun AppNav(vm: CarViewModel) {
     Box(Modifier.fillMaxSize().background(c.bg)) {
         if (data.loaded && !data.welcomed) {
             WelcomeScreen(
-                data, vm::setCarPaint,
+                data, vm::setAppColor,
                 onCar = { name, km, tank ->
                     vm.setCarName(name)
                     if (km != null) vm.addReading(km)
@@ -161,7 +170,7 @@ fun AppNav(vm: CarViewModel) {
                 popEnterTransition = { fadeIn(tween(220)) },
                 popExitTransition = { slideOutVertically(tween(260)) { it / 9 } + fadeOut(tween(180)) },
             ) {
-                composable("home") {
+                composable("home") { entry ->
                     val actions = remember {
                         HomeActions(
                             scan = { go("fuel?id=-1&camera=true") },
@@ -198,7 +207,19 @@ fun AppNav(vm: CarViewModel) {
                         )
                     }
                     val photo by vm.photo.collectAsStateWithLifecycle()
-                    HomeScreen(data, photo, vm::path, live, read, park, { park = false }, actions)
+                    val backup by vm.backup.collectAsStateWithLifecycle()
+                    var trouble by remember { mutableStateOf<Trouble?>(null) }
+                    LaunchedEffect(live != null) {
+                        entry.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            while (true) {
+                                trouble = CarLink(context).trouble()
+                                if (trouble == null) Alerts.clear(context, Alerts.RECORD)
+                                delay(LOOK_AGAIN_MS)
+                            }
+                        }
+                    }
+                    val alert = trouble?.let { HomeAlert(it.title) { go("car") } } ?: backup?.problem?.let { HomeAlert(it.title) { go("backup") } }
+                    HomeScreen(data, photo, vm::path, live, alert, read, park, { park = false }, actions)
                 }
                 composable("care?id={id}", idArgument) { entry ->
                     CareScreen(
@@ -244,7 +265,12 @@ fun AppNav(vm: CarViewModel) {
                     ItemEditScreen(data, entry.id(), { vm.saveItem(it) }, { vm.deleteItem(it) }, ::back)
                 }
                 composable("car") { CarLinkScreen(::back) }
-                composable("paint") { PaintScreen(LocalCarPaint.current, vm::setCarPaint, ::back) }
+                composable("backup") {
+                    val backup by vm.backup.collectAsStateWithLifecycle()
+                    val busy by vm.backingUp.collectAsStateWithLifecycle()
+                    BackupScreen(backup, data.today, busy, BackupActions({ uri, all -> vm.chooseBackup(uri, all) }, { vm.setBackupEverything(it) }, { vm.backupNow() }, { vm.stopBackup() }, tell, ::back))
+                }
+                composable("color") { ColorScreen(LocalAppColor.current, vm::setAppColor, ::back) }
                 composable("photo") {
                     val photo by vm.photo.collectAsStateWithLifecycle()
                     PhotoScreen(photo, tell, ::back)
@@ -252,13 +278,13 @@ fun AppNav(vm: CarViewModel) {
                 composable("licenses") { LicensesScreen(::back) }
                 composable("settings") {
                     SettingsScreen(
-                        data, pending,
+                        data, pending, vm.backup.collectAsStateWithLifecycle().value,
                         SettingsActions(
                             carName = vm::setCarName, tank = vm::setTankLiters, map = vm::setMapOn, places = vm::setPlacesOn,
                             car = { go("car") }, items = { go("items") }, clearTrips = { vm.clearTrips() },
                             export = { uri, paths -> vm.exportTo(uri, paths) }, import = { vm.readImport(it) },
                             confirmImport = { vm.confirmImport() }, cancelImport = { vm.cancelImport() },
-                            licenses = { go("licenses") }, paint = { go("paint") }, photo = { go("photo") }, tell = tell, back = ::back,
+                            licenses = { go("licenses") }, color = { go("color") }, backup = { go("backup") }, photo = { go("photo") }, tell = tell, back = ::back,
                         ),
                     )
                 }
@@ -321,6 +347,8 @@ fun AppNav(vm: CarViewModel) {
                     Open.Write -> if (page != "maintenance" || here.id() != null) nav.navigate("maintenance?id=-1&item=-1")
                     is Open.Care -> if (page != "care" || here.id() != wanted.itemId) nav.navigate("care?id=${wanted.itemId ?: -1}")
                     is Open.Receipt -> nav.navigate("fuel?id=-1&camera=true&photo=${Uri.encode(wanted.photo.toString())}")
+                    Open.Link -> if (page != "car") nav.navigate("car")
+                    Open.Backup -> if (page != "backup") nav.navigate("backup")
                     Open.Parking -> {
                         park = true
                         if (page in listOf("fuel", "maintenance", "item", "meter")) nav.navigate("home") else nav.popBackStack("home", false)

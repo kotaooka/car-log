@@ -1,5 +1,7 @@
 package io.github.kotaooka.carlog.ui
 
+import io.github.kotaooka.carlog.domain.AutoBackupState
+import io.github.kotaooka.carlog.data.backup.AutoBackup
 import android.app.Application
 import android.net.Uri
 import io.github.kotaooka.carlog.data.Snapshot
@@ -13,7 +15,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.kotaooka.carlog.CarLogApp
 import io.github.kotaooka.carlog.Open
 import io.github.kotaooka.carlog.data.Repository
-import io.github.kotaooka.carlog.domain.CarPaint
+import io.github.kotaooka.carlog.domain.AppColor
 import io.github.kotaooka.carlog.domain.CarPhoto
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
@@ -97,9 +99,9 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun saveItem(i: MaintenanceItem) = viewModelScope.launch { repository.saveItem(i) }
     fun deleteItem(id: Long) = viewModelScope.launch { repository.deleteItem(id) }
     fun setCarName(name: String) = repository.settings.setCarName(name)
-    val paint: StateFlow<CarPaint> = repository.settings.carPaint
+    val color: StateFlow<AppColor> = repository.settings.appColor
     val photo: StateFlow<CarPhoto?> = repository.settings.carPhoto
-    fun setCarPaint(paint: CarPaint) = repository.settings.setCarPaint(paint)
+    fun setAppColor(color: AppColor) = repository.settings.setAppColor(color)
     fun setTankLiters(liters: Int?) = repository.settings.setTankLiters(liters)
     fun setMapOn(on: Boolean) = repository.settings.setMapOn(on)
     fun setWelcomed() = repository.settings.setWelcomed()
@@ -133,7 +135,7 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
         val ok = withContext(Dispatchers.IO) {
             val resolver = getApplication<Application>().contentResolver
             runCatching {
-                val s = repository.snapshot().let { if (withPaths) it.copy(drive = drive.snapshot()) else it }
+                val s = getApplication<CarLogApp>().autoBackup.content(withPaths)
                 val now = LocalDateTime.now().withNano(0).toString()
                 listOf("wt", "w").any { mode ->
                     runCatching { resolver.openOutputStream(uri, mode)!!.buffered().use { BackupCodec.write(s, now, it) } }.isSuccess
@@ -141,6 +143,32 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
             }.getOrDefault(false)
         }
         message.value = if (ok) "書き出しました" else "書き出せませんでした。保存先を選び直してください"
+    }
+
+    val backup: StateFlow<AutoBackupState?> = repository.settings.autoBackup
+    val backingUp = MutableStateFlow(false)
+
+    private fun keep(work: suspend (AutoBackup) -> AutoBackup.Done?) = viewModelScope.launch {
+        if (backingUp.value) return@launch
+        backingUp.value = true
+        try {
+            message.value = when (work(getApplication<CarLogApp>().autoBackup)) {
+                AutoBackup.Done.SAVED, AutoBackup.Done.SAME -> "控えを残しました"
+                AutoBackup.Done.EMPTY -> "まだ記録がありません。記録ができたら残します"
+                null -> "この保存先には自動で残せません。別の場所を選んでください"
+                else -> "控えを残せませんでした。保存先を確かめてください"
+            }
+        } finally {
+            backingUp.value = false
+        }
+    }
+
+    fun chooseBackup(uri: Uri, everything: Boolean) = keep { it.choose(uri, everything) }
+    fun backupNow() = keep { it.run(again = true) }
+    fun setBackupEverything(on: Boolean) = viewModelScope.launch { getApplication<CarLogApp>().autoBackup.setEverything(on) }
+    fun stopBackup() = viewModelScope.launch {
+        getApplication<CarLogApp>().autoBackup.stop()
+        message.value = "自動の控えをやめました"
     }
 
     fun readImport(uri: Uri) = viewModelScope.launch {
@@ -165,10 +193,12 @@ class CarViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmImport() = viewModelScope.launch {
         val s = pendingImport.value ?: return@launch
         pendingImport.value = null
+        message.value = "読み込んでいます。終わるまでアプリを閉じないでください"
         message.value = withContext(Dispatchers.Default) {
             when {
                 runCatching { repository.replaceAll(s) }.isFailure -> "読み込めませんでした。今のデータはそのままです。${BackupCodec.MSG_BROKEN}"
                 runCatching { s.trips?.let { drive.restore(it, s.drive) } }.isFailure -> "給油と整備は読み込みましたが、通った道は読み込めませんでした。端末の空き容量を確かめて、もう一度読み込んでください"
+                runCatching { s.photo?.let { getApplication<CarLogApp>().carPhotos.unpack(it) } }.isFailure -> "記録は読み込みましたが、車の写真は読み込めませんでした。設定で選び直してください"
                 else -> "読み込みました（給油 ${s.fuel.size} 件・整備 ${s.records.size} 件）"
             }
         }

@@ -77,7 +77,7 @@ fun Glyph(id: Int, size: Dp = 24.dp, tint: Color = CarTheme.colors.ink) {
 }
 
 @Composable
-internal fun HomeTop(data: AppData, live: LiveTrip?, insight: Insight?, actions: HomeActions, modifier: Modifier) {
+internal fun HomeTop(data: AppData, live: LiveTrip?, alert: HomeAlert?, insight: Insight?, actions: HomeActions, modifier: Modifier) {
     val c = CarTheme.colors
     val odometer = data.odometer
     val shown by animateIntAsState(odometer?.km ?: 0, tween(900, easing = FastOutSlowInEasing), label = "odometer")
@@ -121,7 +121,7 @@ internal fun HomeTop(data: AppData, live: LiveTrip?, insight: Insight?, actions:
                 }
             }
         }
-        if (insight != null && live == null) InsightLine(insight, { actions.insight(insight) }, Modifier.padding(top = 4.dp))
+        if (alert != null) AlertLine(alert, Modifier.padding(top = 4.dp)) else if (insight != null && live == null) InsightLine(insight, { actions.insight(insight) }, Modifier.padding(top = 4.dp))
         AnimatedVisibility(live != null) {
             Row(
                 Modifier.padding(top = 4.dp).clip(RoundedCornerShape(24.dp)).background(c.ink)

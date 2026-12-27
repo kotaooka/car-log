@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.kotaooka.carlog.R
-import io.github.kotaooka.carlog.domain.CarPaint
+import io.github.kotaooka.carlog.domain.AppColor
 
 @Immutable
 data class CarColors(
@@ -107,27 +107,27 @@ private class Accent(val light: Long, val dark: Long, val onDark: Long)
 
 private val Brand = Accent(0xFF1B57CC, 0xFF85ACFF, 0xFF07152F)
 
-private fun accentOf(paint: CarPaint) = when (paint) {
-    CarPaint.WHITE, CarPaint.SILVER, CarPaint.GRAY, CarPaint.BLACK, CarPaint.BLUE -> Brand
-    CarPaint.NAVY -> Accent(0xFF2A4596, 0xFFA3B5F7, 0xFF0B1433)
-    CarPaint.GREEN -> Accent(0xFF0E6B46, 0xFF62CF9B, 0xFF04200F)
-    CarPaint.BROWN -> Accent(0xFF7D4A29, 0xFFE0AC86, 0xFF2A1406)
-    CarPaint.RED -> Accent(0xFFB4162B, 0xFFFF736E, 0xFF34040A)
-    CarPaint.YELLOW -> Accent(0xFF745600, 0xFFF4CE52, 0xFF261B00)
+private fun accentOf(paint: AppColor) = when (paint) {
+    AppColor.BLUE -> Brand
+    AppColor.NAVY -> Accent(0xFF2A4596, 0xFFA3B5F7, 0xFF0B1433)
+    AppColor.GREEN -> Accent(0xFF0E6B46, 0xFF62CF9B, 0xFF04200F)
+    AppColor.BROWN -> Accent(0xFF7D4A29, 0xFFE0AC86, 0xFF2A1406)
+    AppColor.RED -> Accent(0xFFB4162B, 0xFFFF736E, 0xFF34040A)
+    AppColor.YELLOW -> Accent(0xFF745600, 0xFFF4CE52, 0xFF261B00)
 }
 
-fun carColors(dark: Boolean, paint: CarPaint): CarColors {
+fun carColors(dark: Boolean, paint: AppColor): CarColors {
     val a = accentOf(paint)
     return when {
         dark -> Dark.copy(accent = Color(a.dark), fill = Color(a.dark), onFill = Color(a.onDark))
-        paint == CarPaint.YELLOW -> Light.copy(accent = Color(a.light), fill = Color(0xFFF5C426), onFill = Color(0xFF241A00))
+        paint == AppColor.YELLOW -> Light.copy(accent = Color(a.light), fill = Color(0xFFF5C426), onFill = Color(0xFF241A00))
         else -> Light.copy(accent = Color(a.light), fill = Color(a.light))
     }
 }
 
 val LocalCarColors = compositionLocalOf { Light }
 
-val LocalCarPaint = staticCompositionLocalOf { CarPaint.DEFAULT }
+val LocalAppColor = staticCompositionLocalOf { AppColor.DEFAULT }
 
 val TextFont = FontFamily(Font(R.font.mplus1p_medium, FontWeight.Medium), Font(R.font.mplus1p_bold, FontWeight.Bold))
 
@@ -185,7 +185,7 @@ private val typography = Typography(
 )
 
 @Composable
-fun CarLogTheme(paint: CarPaint = CarPaint.DEFAULT, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun CarLogTheme(paint: AppColor = AppColor.DEFAULT, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val still = carColors(dark, paint)
     val accent by animateColorAsState(still.accent, tween(450), label = "accent")
     val fill by animateColorAsState(still.fill, tween(450), label = "fill")
@@ -202,7 +202,7 @@ fun CarLogTheme(paint: CarPaint = CarPaint.DEFAULT, dark: Boolean = isSystemInDa
         surfaceContainerLowest = c.bg, surfaceContainerLow = c.surface, surfaceContainer = c.surface,
         surfaceContainerHigh = c.surface, surfaceContainerHighest = c.raised,
     )
-    CompositionLocalProvider(LocalCarColors provides c, LocalCarPaint provides paint) {
+    CompositionLocalProvider(LocalCarColors provides c, LocalAppColor provides paint) {
         MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
 }
