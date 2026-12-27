@@ -5,8 +5,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.kotaooka.carlog.domain.Odometer
 import io.github.kotaooka.carlog.domain.model.FuelEntry
@@ -70,10 +73,50 @@ class DraftTest {
     }
 
     @Test
-    fun 日付に触っていない給油は開いている間に変わった今日を出す() {
+    fun 日付に触っていない給油は開いている間に変わった今日で保存する() {
         refuel()
+        rule.onNodeWithContentDescription("給油量、L").performTextInput("30")
+        rule.onNodeWithContentDescription("金額、円").performTextInput("5000")
         change(data.copy(today = yesterday.plusDays(1)))
-        rule.onNodeWithText("今日").assertIsDisplayed()
+        rule.onNodeWithText("給油を保存する").performClick()
+        assertEquals(listOf(LocalDate.of(2026, 12, 27)), fuel.map { it.date })
+    }
+
+    @Test
+    fun 距離に触っていない整備は開いている間に進んだ距離で保存する() {
+        care(itemId = oil.id)
+        change(data.copy(today = yesterday.plusDays(1), odometer = Odometer(48_100, true)))
+        rule.onNodeWithText("整備を保存する").performClick()
+        assertEquals(listOf(48_100), records.map { it.odometerKm })
+    }
+
+    @Test
+    fun 自分で入れた距離は推定が進んでも変えない() {
+        care(itemId = oil.id)
+        rule.onNodeWithContentDescription("総走行距離、km").performTextReplacement("48050")
+        change(data.copy(today = yesterday.plusDays(1), odometer = Odometer(48_100, true)))
+        rule.onNodeWithText("整備を保存する").performClick()
+        assertEquals(listOf(48_050), records.map { it.odometerKm })
+    }
+
+    @Test
+    fun 直している整備が消されても元の日付と距離のまま保存する() {
+        val old = MaintenanceRecord(7, LocalDate.of(2026, 11, 3), 47_000, 0, "", listOf(oil.id))
+        data = data.copy(records = listOf(old))
+        care(editId = 7)
+        change(data.copy(records = emptyList()))
+        rule.onNodeWithText("整備を保存する").performClick()
+        assertEquals(listOf(old.date to old.odometerKm), records.map { it.date to it.odometerKm })
+    }
+
+    @Test
+    fun 直している給油が消されても元の日付のまま保存する() {
+        val old = FuelEntry(7, LocalDate.of(2026, 11, 3), 47_000, 3000, 5000, true, "")
+        data = data.copy(fuel = listOf(old))
+        refuel(editId = 7)
+        change(data.copy(fuel = emptyList()))
+        rule.onNodeWithText("給油を保存する").performClick()
+        assertEquals(listOf(old.date), fuel.map { it.date })
     }
 
     @Test

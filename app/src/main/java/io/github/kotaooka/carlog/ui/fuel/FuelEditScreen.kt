@@ -109,7 +109,7 @@ fun FuelEditScreen(
     var shooting by rememberSaveable { mutableStateOf(if (startWithCamera) ScanTarget.RECEIPT else null) }
     var shared by rememberSaveable { mutableStateOf(photo) }
     var scan by remember { mutableStateOf<Scan?>(null) }
-    var picked by rememberSaveable { mutableStateOf<Long?>(null) }
+    var picked by rememberSaveable { mutableStateOf(original?.date?.toEpochDay()) }
     var odo by rememberSaveable { mutableStateOf(original?.odometerKm?.let { Fmt.km(it) } ?: "") }
     var odoTouched by rememberSaveable { mutableStateOf(false) }
     var liters by rememberSaveable { mutableStateOf(original?.let { Input.litersText(it.centiliters) } ?: "") }
@@ -122,12 +122,12 @@ fun FuelEditScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
 
-    val date = picked?.let(LocalDate::ofEpochDay) ?: original?.date ?: data.today
+    val date = picked?.let(LocalDate::ofEpochDay) ?: data.today
     val estimate = remember(date, data.today, data.readings, data.summaries) {
         if (date >= data.today) data.odometer else OdometerEstimate.of(data.readings, data.summaries, date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
     }
     val guess = estimate?.km
-    if (original == null && !odoTouched) odo = guess?.let { Fmt.km(it) } ?: ""
+    if (editId == null && !odoTouched) odo = guess?.let { Fmt.km(it) } ?: ""
     val km = Input.wholeNumber(odo)
     val cl = Input.centiliters(liters)?.takeIf { it > 0 }
     val deci = Input.deciYen(unit)?.takeIf { it > 0 }

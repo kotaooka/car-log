@@ -51,7 +51,7 @@ fun MaintenanceEditScreen(
 ) {
     val c = CarTheme.colors
     val original = editId?.let { id -> data.records.firstOrNull { it.id == id } }
-    var picked by rememberSaveable { mutableStateOf<Long?>(null) }
+    var picked by rememberSaveable { mutableStateOf(original?.date?.toEpochDay()) }
     var odo by rememberSaveable { mutableStateOf((original?.odometerKm ?: data.odometer?.km)?.let { Fmt.km(it) } ?: "") }
     var odoTouched by rememberSaveable { mutableStateOf(false) }
     var unsure by rememberSaveable { mutableStateOf(false) }
@@ -63,8 +63,9 @@ fun MaintenanceEditScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
 
-    val date = picked?.let(LocalDate::ofEpochDay) ?: original?.date ?: data.today
+    val date = picked?.let(LocalDate::ofEpochDay) ?: data.today
     val chosen = selected.filter { id -> data.items.any { it.id == id } }
+    if (editId == null && !odoTouched) odo = data.odometer?.km?.let { Fmt.km(it) } ?: ""
     val km = Input.wholeNumber(odo)
     val yen = if (cost.isBlank()) 0 else Input.wholeNumber(cost)
     val previous = OdometerCheck.previousKm(data.fuel, data.records, date, excludeRecordId = original?.id)
