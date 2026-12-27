@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.ZoneId
 
+class WashRows(val kinds: List<WashKindEntity>, val records: List<WashRecordEntity>, val links: List<WashRecordKindEntity>)
+
 @Dao
 interface CarDao {
     @Query("SELECT * FROM fuel")
@@ -96,6 +98,79 @@ interface CarDao {
 
     @Insert
     suspend fun insertRecordAll(e: List<RecordEntity>)
+
+    @Query("SELECT * FROM wash_kind ORDER BY sortOrder, id")
+    fun washKinds(): Flow<List<WashKindEntity>>
+
+    @Query("SELECT * FROM wash_kind ORDER BY sortOrder, id")
+    suspend fun washKindsNow(): List<WashKindEntity>
+
+    @Insert
+    suspend fun insertWashKind(e: WashKindEntity): Long
+
+    @Insert
+    suspend fun insertWashKinds(e: List<WashKindEntity>)
+
+    @Update
+    suspend fun updateWashKind(e: WashKindEntity)
+
+    @Query("DELETE FROM wash_kind WHERE id = :id")
+    suspend fun deleteWashKind(id: Long)
+
+    @Query("DELETE FROM wash_kind")
+    suspend fun clearWashKinds()
+
+    @Query("SELECT * FROM wash_record")
+    fun washRecords(): Flow<List<WashRecordEntity>>
+
+    @Query("SELECT * FROM wash_record")
+    suspend fun washRecordsNow(): List<WashRecordEntity>
+
+    @Insert
+    suspend fun insertWashRecord(e: WashRecordEntity): Long
+
+    @Insert
+    suspend fun insertWashRecords(e: List<WashRecordEntity>)
+
+    @Update
+    suspend fun updateWashRecord(e: WashRecordEntity)
+
+    @Query("DELETE FROM wash_record WHERE id = :id")
+    suspend fun deleteWashRecord(id: Long)
+
+    @Query("DELETE FROM wash_record")
+    suspend fun clearWashRecords()
+
+    @Query("SELECT * FROM wash_record_kind")
+    fun washLinks(): Flow<List<WashRecordKindEntity>>
+
+    @Query("SELECT * FROM wash_record_kind")
+    suspend fun washLinksNow(): List<WashRecordKindEntity>
+
+    @Insert
+    suspend fun insertWashLinks(e: List<WashRecordKindEntity>)
+
+    @Query("DELETE FROM wash_record_kind WHERE recordId = :recordId")
+    suspend fun deleteWashLinks(recordId: Long)
+
+    @Transaction
+    suspend fun saveWash(record: WashRecordEntity, kindIds: List<Long>) {
+        val id = if (record.id == 0L) insertWashRecord(record) else {
+            updateWashRecord(record)
+            record.id
+        }
+        deleteWashLinks(id)
+        insertWashLinks(kindIds.distinct().map { WashRecordKindEntity(id, it) })
+    }
+
+    @Transaction
+    suspend fun replaceWash(kinds: List<WashKindEntity>, records: List<WashRecordEntity>, links: List<WashRecordKindEntity>) {
+        clearWashRecords()
+        clearWashKinds()
+        insertWashKinds(kinds)
+        insertWashRecords(records)
+        insertWashLinks(links)
+    }
 
     @Query("SELECT * FROM trip_summary ORDER BY startedAtMs DESC")
     fun trips(): Flow<List<TripSummaryEntity>>
@@ -181,6 +256,7 @@ interface CarDao {
         links: List<RecordItemEntity>,
         readings: List<ReadingEntity>,
         trips: List<TripSummaryEntity>?,
+        wash: WashRows? = null,
     ) {
         clearReadings()
         clearRecordItems()
@@ -196,6 +272,7 @@ interface CarDao {
             clearTrips()
             addTrips(trips)
         }
+        if (wash != null) replaceWash(wash.kinds, wash.records, wash.links)
     }
 }
 
@@ -219,9 +296,18 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `wash_kind` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `intervalMonths` INTEGER, `sortOrder` INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `wash_record` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `epochDay` INTEGER NOT NULL, `costYen` INTEGER NOT NULL, `atShop` INTEGER, `memo` TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `wash_record_kind` (`recordId` INTEGER NOT NULL, `kindId` INTEGER NOT NULL, PRIMARY KEY(`recordId`, `kindId`), FOREIGN KEY(`recordId`) REFERENCES `wash_record`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`kindId`) REFERENCES `wash_kind`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_wash_record_kind_kindId` ON `wash_record_kind` (`kindId`)")
+    }
+}
+
 @Database(
-    entities = [FuelEntity::class, RecordEntity::class, ItemEntity::class, RecordItemEntity::class, TripSummaryEntity::class, ReadingEntity::class],
-    version = 2,
+    entities = [FuelEntity::class, RecordEntity::class, ItemEntity::class, RecordItemEntity::class, TripSummaryEntity::class, ReadingEntity::class, WashKindEntity::class, WashRecordEntity::class, WashRecordKindEntity::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -229,6 +315,6 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "car-log.db").addMigrations(MIGRATION_1_2).build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "car-log.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     }
 }

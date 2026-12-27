@@ -11,6 +11,9 @@ import io.github.kotaooka.carlog.domain.drive.NamedPlace
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
+import io.github.kotaooka.carlog.domain.model.WashKind
+import io.github.kotaooka.carlog.domain.model.WashLog
+import io.github.kotaooka.carlog.domain.model.WashRecord
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -47,6 +50,23 @@ private data class BackupFile(
     val odometerReadings: List<ReadingDto> = emptyList(),
     val drive: DriveDto? = null,
     val carPhoto: PhotoDto? = null,
+    val wash: WashDto? = null,
+)
+
+@Serializable
+private data class WashDto(val kinds: List<WashKindDto> = emptyList(), val records: List<WashRecordDto> = emptyList())
+
+@Serializable
+private data class WashKindDto(val id: Long, val name: String, val intervalMonths: Int? = null, val sortOrder: Int = 0)
+
+@Serializable
+private data class WashRecordDto(
+    val id: Long,
+    val date: String,
+    val costYen: Int = 0,
+    val atShop: Boolean? = null,
+    val memo: String = "",
+    val kindIds: List<Long> = emptyList(),
 )
 
 @Serializable
@@ -161,6 +181,9 @@ object BackupCodec {
                 )
             },
             carPhoto = s.photo?.let { PhotoDto(it.data, it.x, it.y, it.zoom) },
+            wash = s.wash?.let { w ->
+                WashDto(w.kinds.map { WashKindDto(it.id, it.name, it.intervalMonths, it.sortOrder) }, w.records.map { WashRecordDto(it.id, it.date.toString(), it.costYen, it.atShop, it.memo, it.kindIds) })
+            },
         )
 
     fun decode(text: String): BackupResult = decode { text.byteInputStream() }
@@ -179,7 +202,9 @@ object BackupCodec {
         return try {
             val f = open().buffered().use { json.decodeFromStream(BackupFile.serializer(), it) }
             fun unique(ids: List<Long>) = ids.all { it > 0 } && ids.toSet().size == ids.size
-            if (!unique(f.items.map { it.id }) || !unique(f.fuel.map { it.id }) || !unique(f.maintenanceRecords.map { it.id })) {
+            if (!unique(f.items.map { it.id }) || !unique(f.fuel.map { it.id }) || !unique(f.maintenanceRecords.map { it.id }) ||
+                f.wash != null && (!unique(f.wash.kinds.map { it.id }) || !unique(f.wash.records.map { it.id }))
+            ) {
                 return BackupResult.Error(MSG_BROKEN)
             }
             val itemIds = f.items.map { it.id }.toSet()
@@ -209,6 +234,13 @@ object BackupCodec {
                         )
                     },
                     photo = f.carPhoto?.let { PhotoSnapshot(it.data, it.x, it.y, it.zoom) },
+                    wash = f.wash?.let { w ->
+                        val kindIds = w.kinds.map { it.id }.toSet()
+                        WashLog(
+                            w.kinds.map { WashKind(it.id, it.name, it.intervalMonths?.takeIf { m -> m in 1..240 }, it.sortOrder) },
+                            w.records.map { WashRecord(it.id, LocalDate.parse(it.date), it.costYen, it.atShop, it.memo, it.kindIds.filter { id -> id in kindIds }) },
+                        )
+                    },
                 ),
             )
         } catch (e: Exception) {

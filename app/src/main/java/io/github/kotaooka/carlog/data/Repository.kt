@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import io.github.kotaooka.carlog.domain.AppColor
 import io.github.kotaooka.carlog.domain.CarPhoto
 import io.github.kotaooka.carlog.domain.DefaultItems
+import io.github.kotaooka.carlog.domain.DefaultWash
 import io.github.kotaooka.carlog.domain.OdometerEstimate
 import io.github.kotaooka.carlog.domain.OdometerReading
 import io.github.kotaooka.carlog.domain.PhotoPlace
@@ -16,6 +17,9 @@ import io.github.kotaooka.carlog.domain.drive.NamedPlace
 import io.github.kotaooka.carlog.domain.model.FuelEntry
 import io.github.kotaooka.carlog.domain.model.MaintenanceItem
 import io.github.kotaooka.carlog.domain.model.MaintenanceRecord
+import io.github.kotaooka.carlog.domain.model.WashKind
+import io.github.kotaooka.carlog.domain.model.WashLog
+import io.github.kotaooka.carlog.domain.model.WashRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,6 +139,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_SEEDED, false)
         set(v) = prefs.edit().putBoolean(KEY_SEEDED, v).apply()
 
+    var washSeeded: Boolean
+        get() = prefs.getBoolean(KEY_WASH_SEEDED, false)
+        set(v) = prefs.edit().putBoolean(KEY_WASH_SEEDED, v).apply()
+
     var notificationAsked: Boolean
         get() = prefs.getBoolean(KEY_ASKED, false)
         set(v) = prefs.edit().putBoolean(KEY_ASKED, v).apply()
@@ -157,6 +165,7 @@ class Settings(context: Context) {
         const val KEY_PHOTO_Y = "carPhotoY"
         const val KEY_PHOTO_ZOOM = "carPhotoZoom"
         const val KEY_REVIEWED = "intervalsReviewed"
+        const val KEY_WASH_SEEDED = "washSeeded"
         const val KEY_SEEDED = "itemsSeeded"
         const val KEY_ASKED = "notificationAsked"
         const val KEY_TANK = "tankLiters"
@@ -178,10 +187,37 @@ class Repository(private val dao: CarDao, val settings: Settings) {
 
     val items: Flow<List<MaintenanceItem>> = dao.items().map { list -> list.map { it.toModel() } }
 
+    val wash: Flow<WashLog> = combine(dao.washKinds(), dao.washRecords(), dao.washLinks(), ::toWash)
+
     suspend fun seedIfNeeded() {
-        if (settings.itemsSeeded) return
-        if (dao.itemsNow().isEmpty()) dao.insertItems(DefaultItems.items().map { it.toEntity() })
-        settings.itemsSeeded = true
+        if (!settings.itemsSeeded) {
+            if (dao.itemsNow().isEmpty()) dao.insertItems(DefaultItems.items().map { it.toEntity() })
+            settings.itemsSeeded = true
+        }
+        if (!settings.washSeeded) {
+            if (dao.washKindsNow().isEmpty()) dao.insertWashKinds(DefaultWash.kinds().map { it.toEntity() })
+            settings.washSeeded = true
+        }
+    }
+
+    suspend fun saveWash(r: WashRecord) = dao.saveWash(r.toEntity(), r.kindIds)
+
+    suspend fun deleteWash(id: Long) = dao.deleteWashRecord(id)
+
+    suspend fun saveWashKind(k: WashKind): Long {
+        if (k.id == 0L) return dao.insertWashKind(k.toEntity())
+        dao.updateWashKind(k.toEntity())
+        return k.id
+    }
+
+    suspend fun deleteWashKind(id: Long) = dao.deleteWashKind(id)
+
+    private fun toWash(kinds: List<WashKindEntity>, records: List<WashRecordEntity>, links: List<WashRecordKindEntity>): WashLog {
+        val byRecord = links.groupBy({ it.recordId }, { it.kindId })
+        return WashLog(
+            kinds.map { WashKind(it.id, it.name, it.intervalMonths, it.sortOrder) },
+            records.map { WashRecord(it.id, LocalDate.ofEpochDay(it.epochDay), it.costYen, it.atShop, it.memo, byRecord[it.id].orEmpty()) },
+        )
     }
 
     val trips: Flow<List<TripSummary>> = dao.trips().map { list -> list.map { it.toModel() } }
@@ -218,7 +254,10 @@ class Repository(private val dao: CarDao, val settings: Settings) {
         val records = toRecords(dao.recordsNow(), dao.recordItemsNow())
         val items = dao.itemsNow().map { it.toModel() }
         val meters = dao.readingsNow().filter { it.fuelId == null && it.recordId == null }.map { OdometerReading(it.atMs, it.km) }
-        return Snapshot(settings.carName.value, fuel, records, items, settings.tankLiters.value, dao.tripsNow().map { it.toModel() }, meters, carPaint = settings.appColor.value.id)
+        return Snapshot(
+            settings.carName.value, fuel, records, items, settings.tankLiters.value, dao.tripsNow().map { it.toModel() }, meters,
+            carPaint = settings.appColor.value.id, wash = toWash(dao.washKindsNow(), dao.washRecordsNow(), dao.washLinksNow()),
+        )
     }
 
     suspend fun replaceAll(s: Snapshot) {
@@ -231,11 +270,16 @@ class Repository(private val dao: CarDao, val settings: Settings) {
                 s.records.map { ReadingEntity(atMs = readingTime(it.date), km = it.odometerKm, recordId = it.id) } +
                 s.readings.map { ReadingEntity(atMs = it.atMs, km = it.km) },
             trips = s.trips?.map { it.toEntity() },
+            wash = s.wash?.let { w ->
+                WashRows(w.kinds.map { it.toEntity() }, w.records.map { it.toEntity() }, w.records.flatMap { r -> r.kindIds.distinct().map { WashRecordKindEntity(r.id, it) } })
+            },
         )
         settings.setCarName(s.carName)
         AppColor.of(s.carPaint)?.let(settings::setAppColor)
         if (s.trips != null) settings.setTankLiters(s.tankLiters)
         settings.itemsSeeded = true
+        if (s.wash != null) settings.washSeeded = s.wash.kinds.isNotEmpty()
+        seedIfNeeded()
         settings.notifiedKeys = emptySet()
     }
 
@@ -258,8 +302,9 @@ data class Snapshot(
     val drive: DriveSnapshot? = null,
     val carPaint: String? = null,
     val photo: PhotoSnapshot? = null,
+    val wash: WashLog? = null,
 ) {
-    val empty: Boolean get() = fuel.isEmpty() && records.isEmpty() && trips.isNullOrEmpty() && readings.isEmpty()
+    val empty: Boolean get() = fuel.isEmpty() && records.isEmpty() && trips.isNullOrEmpty() && readings.isEmpty() && wash?.records.isNullOrEmpty()
 }
 
 data class PhotoSnapshot(val data: String, val x: Float, val y: Float, val zoom: Float)
@@ -274,6 +319,10 @@ data class DriveTrip(
     val endPlace: String?,
     val path: List<Fix>,
 )
+
+private fun WashKind.toEntity() = WashKindEntity(id, name, intervalMonths, sortOrder)
+
+private fun WashRecord.toEntity() = WashRecordEntity(id, date.toEpochDay(), costYen, atShop, memo)
 
 private fun TripSummaryEntity.toModel() = TripSummary(startedAtMs, endedAtMs, meters)
 

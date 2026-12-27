@@ -12,15 +12,26 @@ object NotificationPlanner {
     private const val GROUP = 3
     private const val SHORT_PART = 5
 
-    fun shown(notices: List<PlannedNotice>): List<PlannedNotice> =
+    fun shown(notices: List<PlannedNotice>, what: String = "整備"): List<PlannedNotice> =
         if (notices.size < GROUP) notices
-        else listOf(PlannedNotice("group", null, "整備の時期のお知らせが ${notices.size} 件あります", notices.joinToString("、") { it.name }))
+        else listOf(PlannedNotice("group", null, "${what}の時期のお知らせが ${notices.size} 件あります", notices.joinToString("、") { it.name }))
 
     fun plan(dues: List<Due>, today: LocalDate, alreadySent: Set<String>, kmPerDay: Double? = null): List<PlannedNotice> =
         dues.mapNotNull { due ->
             (byDate(due) ?: byDistance(due, today, kmPerDay))?.takeIf { it.key !in alreadySent && "${it.key.substringBeforeLast(":")}:0" !in alreadySent }
                 ?.copy(name = due.item.name)
         }
+
+    fun wash(list: List<WashStatus>, alreadySent: Set<String>): List<PlannedNotice> = list.mapNotNull { s ->
+        val next = s.next ?: return@mapNotNull null
+        val name = s.kind.name
+        val notice = when (s.remaining) {
+            DAYS_BEFORE -> PlannedNotice("wash${s.kind.id}:$next:7", s.kind.id, "${name}の目安まであと 7 日", "${next.monthValue}月${next.dayOfMonth}日が次の目安です", name)
+            0L -> PlannedNotice("wash${s.kind.id}:$next:0", s.kind.id, "${name}は今日が目安です", "済んだら car-log で洗車を記録してください", name)
+            else -> null
+        }
+        notice?.takeIf { it.key !in alreadySent }
+    }
 
     private fun byDate(due: Due): PlannedNotice? {
         val next = due.nextDate ?: return null
